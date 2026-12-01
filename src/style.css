@@ -169,3 +169,14 @@ body.titling .hud{opacity:0;pointer-events:none}
 .card .best{margin-top:-6px;font:800 12px/1.2 var(--font-body);letter-spacing:.06em;opacity:.8}
 .card .best:empty{display:none}
 @media (prefers-reduced-motion:reduce){.card .newbest{animation:none}}
+/* launcher: best score and surfer/board pickers on the title card */
+.tbest{font:800 13px/1.2 var(--font-body);letter-spacing:.06em;opacity:.9;margin-top:-4px}
+.tbest b{color:var(--sun);font-weight:800}
+.pick{display:grid;gap:6px;text-align:left;padding:10px 12px 12px;border-radius:14px;background:rgba(255,255,255,.07)}
+.prow{display:flex;justify-content:space-between;align-items:baseline}
+.plabel{font:800 10px/1 var(--font-body);letter-spacing:.14em;text-transform:uppercase;color:var(--aqua)}
+.pname{font:800 13px/1 var(--font-body)}
+.swatches{display:flex;gap:10px;margin-bottom:4px}
+.card button.swatch{width:44px;height:44px;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.35);box-shadow:none;text-shadow:none;flex:none}
+.card button.swatch[aria-pressed="true"]{border-color:var(--sun);box-shadow:0 0 0 3px rgba(255,196,107,.45)}
+.card button.swatch:active{transform:scale(.94)}

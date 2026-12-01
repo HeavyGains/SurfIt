@@ -67,12 +67,20 @@
       <div><dt>BARREL</dt><dd id="cBarrel">0.0s</dd></div>
     </dl>
     <button id="again">Ride another wave</button>
+    <button id="menu" class="ghost">Menu</button>
   </div>
 </div>
 <div class="card title" id="title">
   <div class="box">
     <h1 class="logo">SurfIt</h1>
     <div class="label">Sunset Reef</div>
+    <div class="tbest" id="tBest" hidden>Best <b id="tBestScore">0</b> · ★ <b id="tStars">0</b></div>
+    <div class="pick">
+      <div class="prow"><span class="plabel">Surfer</span><span class="pname" id="tSurferName"></span></div>
+      <div class="swatches" id="tSurfers" role="group" aria-label="Surfer"></div>
+      <div class="prow"><span class="plabel">Board</span><span class="pname" id="tBoardName"></span></div>
+      <div class="swatches" id="tBoards" role="group" aria-label="Board"></div>
+    </div>
     <button id="play">Play</button>
     <button id="howBtn" class="ghost" aria-expanded="false" aria-controls="how">How to play</button>
     <ul class="how" id="how" hidden>
