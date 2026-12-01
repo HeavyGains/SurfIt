@@ -20,7 +20,7 @@ export function makeSurfer(o){
     if(u>0){p.setZ(i,p.getZ(i)*(1-0.4*u*u));p.setY(i,p.getY(i)+0.11*u*u*u);}
     else{p.setZ(i,p.getZ(i)*(1+2.4*u*u*(1-u*u)));p.setY(i,p.getY(i)+0.03*u*u);}}
    bg.computeVertexNormals();}
-  const board=new THREE.Mesh(bg,mat(o.board,{shininess:70}));spin.add(board);
+  const boardM=mat(o.board,{shininess:70});const board=new THREE.Mesh(bg,boardM);spin.add(board);
   const sm=mat(o.stripe);
   for(let k=-1;k<=1;k+=2){const stripe=new THREE.Mesh(new THREE.BoxGeometry(1.55,0.02,0.04),sm);stripe.position.set(0.05,0.066,k*0.075);spin.add(stripe);}
   const pad=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.022,0.3),mat(0x2a2233));pad.position.set(-0.74,0.06,0);spin.add(pad);
@@ -41,9 +41,11 @@ export function makeSurfer(o){
   const armB=mkArm(v3(0.02,0.48,-0.1),v3(-0.34,0.36,-0.2),v3(-0.68,0.3,-0.18));
   const head=new THREE.Group();head.position.set(0.14,0.78,0.04);upper.add(head);
   head.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.16,0),skin));
-  const hair=new THREE.Mesh(new THREE.IcosahedronGeometry(0.17,0),mat(o.hair));hair.scale.set(1,0.62,1);hair.position.set(-0.04,0.08,-0.02);head.add(hair);
+  const hairM=mat(o.hair);const hair=new THREE.Mesh(new THREE.IcosahedronGeometry(0.17,0),hairM);hair.scale.set(1,0.62,1);hair.position.set(-0.04,0.08,-0.02);head.add(hair);
   const tuft=new THREE.Mesh(new THREE.IcosahedronGeometry(0.085,0),hair.material);tuft.position.set(-0.19,0.07,-0.02);head.add(tuft);
-  return {root,spin,rider,upper,armF,armB,head};
+  /* materials, so the title screen can recolor the player's surfer and board in place */
+  const mats={board:boardM,stripe:sm,skin,top,bottom:bot,hair:hairM};
+  return {root,spin,rider,upper,armF,armB,head,mats};
 }
 export function makeSeal(){
   const g=new THREE.Group();const m=mat(0x3a3f4c),m2=mat(0x52586a);
