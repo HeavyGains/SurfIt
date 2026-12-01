@@ -49,9 +49,14 @@ export function makeSurfer(o){
   const hip=v3(0,0.82,0);
   const upper=new THREE.Group();upper.position.copy(hip);rider.add(upper);
   upper.add(limb(v3(0,0,0),v3(0.1,0.54,0.03),0.21,top));
+  /* arm = shoulder group (swings) holding the upper arm and an elbow group (bends) holding forearm + hand */
   const mkArm=(sh,el,ha)=>{const g=new THREE.Group();g.position.copy(sh);
-    g.add(limb(v3(0,0,0),el.clone().sub(sh),0.065,top),limb(el.clone().sub(sh),ha.clone().sub(sh),0.055,skin));
-    const hand=new THREE.Mesh(new THREE.IcosahedronGeometry(0.068,0),skin);hand.position.copy(ha).sub(sh);g.add(hand);upper.add(g);return g;};
+    const e=el.clone().sub(sh),h=ha.clone().sub(el);
+    g.add(limb(v3(0,0,0),e,0.065,top));
+    const fore=new THREE.Group();fore.position.copy(e);g.add(fore);
+    fore.add(limb(v3(0,0,0),h,0.055,skin));
+    const hand=new THREE.Mesh(new THREE.IcosahedronGeometry(0.068,0),skin);hand.position.copy(h);fore.add(hand);
+    g.userData.fore=fore;upper.add(g);return g;};
   /* relaxed riding arms: elbows soft and low, hands about hip height, front hand ahead, back hand trailing */
   const armF=mkArm(v3(0.18,0.48,0.12),v3(0.42,0.27,0.24),v3(0.7,0.12,0.3));
   const armB=mkArm(v3(0.02,0.48,-0.1),v3(-0.24,0.25,-0.24),v3(-0.52,0.1,-0.28));
@@ -61,7 +66,8 @@ export function makeSurfer(o){
   const tuft=new THREE.Mesh(new THREE.IcosahedronGeometry(0.085,0),hair.material);tuft.position.set(-0.19,0.07,-0.02);head.add(tuft);
   /* materials, so the title screen can recolor the player's surfer and board in place */
   const mats={board:boardM,stripe:sm,skin,top,bottom:bot,hair:hairM};
-  return {root,spin,rider,upper,armF,armB,head,mats};
+  const foreF=armF.userData.fore as THREE.Group,foreB=armB.userData.fore as THREE.Group;
+  return {root,spin,rider,upper,armF,armB,foreF,foreB,head,mats};
 }
 export function makeSeal(){
   const g=new THREE.Group();const m=mat(0x3a3f4c),m2=mat(0x52586a);
