@@ -528,7 +528,7 @@ const pvScene=new THREE.Scene(),pvCam=new THREE.PerspectiveCamera(32,1,0.1,50);
 pvScene.add(new THREE.HemisphereLight(0xffd8c0,0x2a6a78,0.9));
 const pvSun=new THREE.DirectionalLight(0xffb27a,0.7);pvSun.position.set(-3,4,3);pvScene.add(pvSun);
 const pvFill=new THREE.DirectionalLight(0xffe6d8,0.45);pvFill.position.set(3,2,4);pvScene.add(pvFill);
-const pv=makeSurfer(lookOpts());pv.root.position.y=-0.75;pvScene.add(pv.root);
+const pv=makeSurfer(lookOpts());pv.upper.rotation.z=-0.3;pv.upper.rotation.y=-0.25;pv.root.position.y=-0.75;pvScene.add(pv.root);
 pvCam.position.set(0,2.5,4.1);pvCam.lookAt(0,0.05,0);
 function drawPreview(now:number){
   const w=pvCanvas.clientWidth,h=pvCanvas.clientHeight;if(!w||!h)return;
