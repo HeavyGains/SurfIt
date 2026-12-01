@@ -518,10 +518,25 @@ const showHow=(on:boolean)=>{howEl.hidden=!on;howBtn.setAttribute('aria-expanded
 try{if(!localStorage.getItem('surfit.seenHow')){showHow(true);localStorage.setItem('surfit.seenHow','1');}}catch(_){showHow(true);}
 howBtn.addEventListener('click',()=>showHow(howEl.hidden));
 function play(){if(!titling())return;titleEl.hidden=true;document.body.classList.remove('titling');SFX.init();takeOver();}
-/* launcher: saved progress, surfer and board pickers (the demo surfer behind the card shows the choice live) */
-function applyLooks(){const m=player.mats;
+/* launcher: saved progress, surfer and board pickers */
+/* preview: the chosen surfer and board turning slowly on the launcher card (own small renderer, only drawn while the launcher shows) */
+const pvCanvas=$('tPreview') as HTMLCanvasElement;
+const pvR=new THREE.WebGLRenderer({canvas:pvCanvas,antialias:true,alpha:true});pvR.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+const pvScene=new THREE.Scene(),pvCam=new THREE.PerspectiveCamera(32,1,0.1,50);
+pvScene.add(new THREE.HemisphereLight(0xffd8c0,0x2a6a78,0.9));
+const pvSun=new THREE.DirectionalLight(0xffb27a,0.7);pvSun.position.set(-3,4,3);pvScene.add(pvSun);
+const pvFill=new THREE.DirectionalLight(0xffe6d8,0.45);pvFill.position.set(3,2,4);pvScene.add(pvFill);
+const pv=makeSurfer({...looks.surfer,...looks.board});pv.root.position.y=-0.75;pvScene.add(pv.root);
+pvCam.position.set(0,1.35,4.6);pvCam.lookAt(0,0.0,0);
+function drawPreview(now:number){
+  const w=pvCanvas.clientWidth,h=pvCanvas.clientHeight;if(!w||!h)return;
+  if(pvCanvas.width!==Math.round(w*pvR.getPixelRatio())){pvR.setSize(w,h,false);pvCam.aspect=w/h;pvCam.updateProjectionMatrix();}
+  pv.root.rotation.y=now*0.0006;pv.root.position.y=-0.75+Math.sin(now*0.002)*0.04;
+  pvR.render(pvScene,pvCam);
+}
+function applyLooks(){for(const m of [player.mats,pv.mats]){
   m.top.color.setHex(looks.surfer.top);m.bottom.color.setHex(looks.surfer.bottom);m.skin.color.setHex(looks.surfer.skin);m.hair.color.setHex(looks.surfer.hair);
-  m.board.color.setHex(looks.board.board);m.stripe.color.setHex(looks.board.stripe);}
+  m.board.color.setHex(looks.board.board);m.stripe.color.setHex(looks.board.stripe);}}
 const hex=(n:number)=>'#'+n.toString(16).padStart(6,'0');
 function picker(host:HTMLElement,items:any[],pick:(it:any)=>void,paint:(it:any)=>string){
   host.replaceChildren(...items.map(it=>{const b=document.createElement('button');b.type='button';b.className='swatch';
@@ -908,6 +923,7 @@ function frame(now){
   let ts=1;if(G.stopT>0){G.stopT-=rdt;ts=0.04;}else if(G.slowT>0){G.slowT-=rdt;ts=0.28+0.72*sstep(0.35,0,G.slowT);}
   step(rdt*ts);updateWave();
   renderer.render(scene,camera);
+  if(titling())drawPreview(now);
   requestAnimationFrame(frame);
 }
 updateWave();
