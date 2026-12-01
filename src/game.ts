@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { SFX } from './audio';
 import { clamp, lerp, sstep, rnd, $, fmt } from './util';
 import { pickGoals, checkGoals, finishGoals } from './goals';
+import { recordRun } from './progress';
 import { mat, makeSurfer, makeSeal, makeTurtle, makeBuoy, makeFin, makeBoat } from './models';
 
 export function startGame(): void {
@@ -459,8 +460,13 @@ function countUp(node:HTMLElement,to:number){
 }
 function endRun(wipedOut:boolean){
   document.body.classList.remove('outro');
+  const played=!G.demo;
   G.ended=true;G.phase='ride';G.demo=true;el.card.hidden=false;stopBalance();BAL.kind='';
   const stars=finishGoals(G.goals);
+  /* only waves the player rode count toward saved progress, never the attract-mode demo */
+  const rec=played?recordRun(G.score,stars):null;
+  const nb=$('cNewBest');nb.hidden=!rec?.newBestScore;
+  $('cBest').textContent=rec?'Best '+fmt(rec.progress.bestScore)+' · ★ '+rec.progress.totalStars+' total':'';
   $('cLabel').textContent=wipedOut?'Three wipeouts':'Wave reached shore';
   countUp($('cScore'),Math.round(G.score));
   $('cTitle').textContent=stars===3?'Epic ride':stars===2?'Great ride':stars===1?'Good ride':wipedOut?'Rough wave':'Keep paddling';
