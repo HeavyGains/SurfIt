@@ -4,7 +4,8 @@ import { SFX } from './audio';
 import { clamp, lerp, sstep, rnd, $, fmt } from './util';
 import { pickGoals, checkGoals, finishGoals } from './goals';
 import { recordRun, loadProgress } from './progress';
-import { SURFERS, BOARDS, loadLooks, saveLooks } from './looks';
+import { SURFERS, loadLooks, saveLooks } from './looks';
+import { BOARDS, boardCanvas, boardTexture } from './boards';
 import { mat, makeSurfer, makeSeal, makeTurtle, makeBuoy, makeFin, makeBoat } from './models';
 
 export function startGame(): void {
@@ -266,7 +267,8 @@ function updateWave(){
 
 /* ---------- player ---------- */
 const looks=loadLooks();
-const player=makeSurfer({...looks.surfer,...looks.board});
+const lookOpts=()=>({...looks.surfer,board:0xffffff,stripe:looks.board.fin,boardTex:boardTexture(looks.board)});
+const player=makeSurfer(lookOpts());
 scene.add(player.root);
 const pl:any={tq:[],tDone:[],spinA:0,flipA:0,prone:0,wipe:0,camY:2,landT:0,qAir:new THREE.Quaternion(),f:0.45,vf:0,fT:0.45,xs:10,air:false,airT:0,z0:0,y0:0,lean:0,barrelT:0,lastSign:0,snapCd:0,pos:new THREE.Vector3(),fwd:new THREE.Vector3(1,0,0),side:new THREE.Vector3(0,0,1),up:new THREE.Vector3(0,1,0)};
 const AIR_DUR=1.4;
@@ -526,8 +528,8 @@ const pvScene=new THREE.Scene(),pvCam=new THREE.PerspectiveCamera(32,1,0.1,50);
 pvScene.add(new THREE.HemisphereLight(0xffd8c0,0x2a6a78,0.9));
 const pvSun=new THREE.DirectionalLight(0xffb27a,0.7);pvSun.position.set(-3,4,3);pvScene.add(pvSun);
 const pvFill=new THREE.DirectionalLight(0xffe6d8,0.45);pvFill.position.set(3,2,4);pvScene.add(pvFill);
-const pv=makeSurfer({...looks.surfer,...looks.board});pv.root.position.y=-0.75;pvScene.add(pv.root);
-pvCam.position.set(0,1.35,4.6);pvCam.lookAt(0,0.0,0);
+const pv=makeSurfer(lookOpts());pv.root.position.y=-0.75;pvScene.add(pv.root);
+pvCam.position.set(0,2.5,4.1);pvCam.lookAt(0,0.05,0);
 function drawPreview(now:number){
   const w=pvCanvas.clientWidth,h=pvCanvas.clientHeight;if(!w||!h)return;
   if(pvCanvas.width!==Math.round(w*pvR.getPixelRatio())){pvR.setSize(w,h,false);pvCam.aspect=w/h;pvCam.updateProjectionMatrix();}
@@ -536,7 +538,7 @@ function drawPreview(now:number){
 }
 function applyLooks(){for(const m of [player.mats,pv.mats]){
   m.top.color.setHex(looks.surfer.top);m.bottom.color.setHex(looks.surfer.bottom);m.skin.color.setHex(looks.surfer.skin);m.hair.color.setHex(looks.surfer.hair);
-  m.board.color.setHex(looks.board.board);m.stripe.color.setHex(looks.board.stripe);}}
+  m.board.map=boardTexture(looks.board);m.stripe.color.setHex(looks.board.fin);}}
 const hex=(n:number)=>'#'+n.toString(16).padStart(6,'0');
 function picker(host:HTMLElement,items:any[],pick:(it:any)=>void,paint:(it:any)=>string){
   host.replaceChildren(...items.map(it=>{const b=document.createElement('button');b.type='button';b.className='swatch';
@@ -551,7 +553,8 @@ function renderLauncher(){
     [...$(id).children].forEach((b,i)=>b.setAttribute('aria-pressed',String(list[i].id===cur))));
 }
 picker($('tSurfers'),SURFERS,it=>looks.surfer=it,it=>`linear-gradient(135deg,${hex(it.top)} 55%,${hex(it.skin)} 55% 75%,${hex(it.hair)} 75%)`);
-picker($('tBoards'),BOARDS,it=>looks.board=it,it=>`linear-gradient(90deg,${hex(it.board)} 40%,${hex(it.stripe)} 40% 60%,${hex(it.board)} 60%)`);
+picker($('tBoards'),BOARDS,it=>looks.board=it,it=>`center/cover url(${boardCanvas(it).toDataURL()})`);
+$('tBoards').classList.add('boards');
 renderLauncher();
 /* end card -> back to the launcher to change looks; the demo takes over behind it */
 $('menu').addEventListener('click',()=>{el.card.hidden=true;G.demo=true;resetRun(true);titleEl.hidden=false;document.body.classList.add('titling');renderLauncher();});

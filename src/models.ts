@@ -11,21 +11,36 @@ export function limb(a,b,r,m){
   me.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());return me;
 }
 export const v3=(x,y,z)=>new THREE.Vector3(x,y,z);
+const BL=1.18,BW=0.3;
+function boardHalfWidth(u:number){const c=-0.1;
+  if(u>=c){const t=(u-c)/(1-c);return BW*Math.pow(Math.max(0,1-Math.pow(t,2.2)),0.62);}
+  const t=(c-u)/(1+c);return BW*(1-0.42*Math.pow(t,2.4));}
+function surfboardGeometry(){
+  const N=34,M=16,pos:number[]=[],uv:number[]=[],idx:number[]=[];
+  for(let i=0;i<=N;i++){const u=-1+2*i/N,w=boardHalfWidth(u),th=0.07*(1-0.55*u*u)+0.012,
+      rock=u>0?0.13*u*u*u:0.035*u*u;
+    for(let j=0;j<M;j++){const a=j/M*Math.PI*2,c=Math.cos(a),sn=Math.sin(a);
+      const z=w*Math.sign(c)*Math.pow(Math.abs(c),0.45);
+      const y=(sn>0?th*Math.pow(sn,0.7):th*0.55*-Math.pow(-sn,0.9))+rock;
+      pos.push(u*BL,y,z);uv.push((u+1)/2,0.5+z/(2*BW));}}
+  for(let i=0;i<N;i++)for(let j=0;j<M;j++){const a=i*M+j,b=i*M+(j+1)%M,c=a+M,d=b+M;idx.push(a,c,b,b,c,d);}
+  /* squash tail cap */
+  const cap=pos.length/3;pos.push(-BL,0.035+0.07*0.45*0.3,0);uv.push(0,0.5);
+  for(let j=0;j<M;j++)idx.push(cap,j,(j+1)%M);
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g;
+}
 export function makeSurfer(o){
   const root=new THREE.Group(),spin=new THREE.Group(),rider=new THREE.Group();
   root.add(spin);spin.add(rider);
-  /* board: pointed nose with a little rocker, fuller tail, twin pinlines, tail pad, three fins */
-  const bg=new THREE.SphereGeometry(1,14,4);bg.scale(1.18,0.075,0.31);
-  {const p=bg.attributes.position as THREE.BufferAttribute;for(let i=0;i<p.count;i++){const u=p.getX(i)/1.18;
-    if(u>0){p.setZ(i,p.getZ(i)*(1-0.4*u*u));p.setY(i,p.getY(i)+0.11*u*u*u);}
-    else{p.setZ(i,p.getZ(i)*(1+2.4*u*u*(1-u*u)));p.setY(i,p.getY(i)+0.03*u*u);}}
-   bg.computeVertexNormals();}
-  const boardM=mat(o.board,{shininess:70});const board=new THREE.Mesh(bg,boardM);spin.add(board);
+  /* board: shortboard outline (pointed nose, wide point just ahead of center, squash tail), domed deck,
+     rounded rails, nose rocker. UVs run tail->nose and rail->rail so a design texture lays on the deck. */
+  const board=new THREE.Mesh(surfboardGeometry(),o.boardTex?mat(0xffffff,{map:o.boardTex,flatShading:false,shininess:80,specular:0x666666}):mat(o.board,{shininess:70}));
+  const boardM=board.material as THREE.MeshPhongMaterial;spin.add(board);
   const sm=mat(o.stripe);
-  for(let k=-1;k<=1;k+=2){const stripe=new THREE.Mesh(new THREE.BoxGeometry(1.55,0.02,0.04),sm);stripe.position.set(0.05,0.066,k*0.075);spin.add(stripe);}
-  const pad=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.022,0.3),mat(0x2a2233));pad.position.set(-0.74,0.06,0);spin.add(pad);
+  const pad=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.022,0.3),mat(0x2a2233));pad.position.set(-0.74,0.086,0);spin.add(pad);
   [[-0.98,0,0.3],[-0.8,0.17,0.22],[-0.8,-0.17,0.22]].forEach(([fx,fz,fh])=>{
-    const fin=new THREE.Mesh(new THREE.ConeGeometry(0.11,fh,3),sm);fin.position.set(fx,-0.04-fh/2,fz);fin.rotation.set(Math.PI,0,-0.3);fin.scale.z=0.45;spin.add(fin);});
+    const fin=new THREE.Mesh(new THREE.ConeGeometry(0.11,fh,3),sm);fin.position.set(fx,-0.005-fh/2,fz);fin.rotation.set(Math.PI,0,-0.3);fin.scale.z=0.45;spin.add(fin);});
   spin.add(limb(v3(-0.46,0.1,-0.04),v3(-1.02,0.05,-0.06),0.016,mat(0x2a2233)));
   const skin=mat(o.skin),top=mat(o.top),bot=mat(o.bottom);
   const fB=v3(-0.46,0.07,0),fF=v3(0.44,0.07,0),kB=v3(-0.36,0.46,0.14),kF=v3(0.4,0.46,0.1),hB=v3(-0.12,0.84,0),hF=v3(0.1,0.84,0);
