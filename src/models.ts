@@ -44,7 +44,9 @@ export function makeSurfer(o){
   const skin=mat(o.skin),top=mat(o.top),bot=mat(o.bottom);
   const fB=v3(-0.46,0.07,0),fF=v3(0.44,0.07,0),kB=v3(-0.36,0.46,0.14),kF=v3(0.4,0.46,0.1),hB=v3(-0.12,0.84,0),hF=v3(0.1,0.84,0);
   rider.add(limb(fB,kB,0.08,skin),limb(fF,kF,0.08,skin),limb(kB,hB,0.1,bot),limb(kF,hF,0.1,bot));
-  [fB,fF].forEach(f=>{const ft=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.06,0.11),skin);ft.position.set(f.x+0.03,0.09,f.z+0.02);rider.add(ft);});
+  /* feet across the board like a real stance (toes toward the chest side), front foot angled a little toward the nose */
+  [[fB,-0.12],[fF,0.35]].forEach(([f,ang]:any)=>{const ft=new THREE.Mesh(new THREE.BoxGeometry(0.11,0.06,0.22),skin);
+    ft.position.set(f.x,0.09,f.z+0.05);ft.rotation.y=ang;rider.add(ft);});
   const hip=v3(0,0.82,0);
   const upper=new THREE.Group();upper.position.copy(hip);rider.add(upper);
   upper.add(limb(v3(0,0,0),v3(0.1,0.54,0.03),0.21,top));
