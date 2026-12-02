@@ -49,6 +49,8 @@ export function makeSurfer(o){
   const hip=v3(0,0.82,0);
   const upper=new THREE.Group();upper.position.copy(hip);rider.add(upper);
   upper.add(limb(v3(0,0,0),v3(0.1,0.54,0.03),0.21,top));
+  /* shirt front: a light stripe down the chest (chest faces +z), so front and back read differently */
+  const chest=new THREE.Mesh(new THREE.BoxGeometry(0.07,0.36,0.03),mat(0xfff0dc));chest.position.set(0.07,0.3,0.205);chest.rotation.z=-0.18;upper.add(chest);
   /* arm = shoulder group (swings) holding the upper arm and an elbow group (bends) holding forearm + hand */
   const mkArm=(sh,el,ha)=>{const g=new THREE.Group();g.position.copy(sh);
     const e=el.clone().sub(sh),h=ha.clone().sub(el);
@@ -64,6 +66,14 @@ export function makeSurfer(o){
   head.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.16,0),skin));
   const hairM=mat(o.hair);const hair=new THREE.Mesh(new THREE.IcosahedronGeometry(0.17,0),hairM);hair.scale.set(1,0.62,1);hair.position.set(-0.04,0.08,-0.02);head.add(hair);
   const tuft=new THREE.Mesh(new THREE.IcosahedronGeometry(0.085,0),hair.material);tuft.position.set(-0.19,0.07,-0.02);head.add(tuft);
+  /* face: looks over the front shoulder toward the nose, so you can tell which way the surfer faces.
+     Shades and nose sit on the face group's +x side. */
+  const face=new THREE.Group();face.rotation.y=-0.72;head.add(face);
+  const shadesM=mat(0x14151c,{shininess:90,specular:0x8899aa});
+  const shades=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.065,0.25),shadesM);shades.position.set(0.135,0.025,0);face.add(shades);
+  const strap=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.03,0.29),shadesM);strap.position.set(0.02,0.03,0);face.add(strap);
+  const nose=new THREE.Mesh(new THREE.ConeGeometry(0.035,0.08,4),skin);nose.rotation.z=-Math.PI/2;nose.position.set(0.17,-0.035,0);face.add(nose);
+  const mouth=new THREE.Mesh(new THREE.BoxGeometry(0.02,0.018,0.07),mat(0x6a2a24));mouth.position.set(0.148,-0.085,0);face.add(mouth);
   /* materials, so the title screen can recolor the player's surfer and board in place */
   const mats={board:boardM,stripe:sm,skin,top,bottom:bot,hair:hairM};
   const foreF=armF.userData.fore as THREE.Group,foreB=armB.userData.fore as THREE.Group;
