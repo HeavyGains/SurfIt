@@ -528,7 +528,7 @@ const pvScene=new THREE.Scene(),pvCam=new THREE.PerspectiveCamera(32,1,0.1,50);
 pvScene.add(new THREE.HemisphereLight(0xffd8c0,0x2a6a78,0.9));
 const pvSun=new THREE.DirectionalLight(0xffb27a,0.7);pvSun.position.set(-3,4,3);pvScene.add(pvSun);
 const pvFill=new THREE.DirectionalLight(0xffe6d8,0.45);pvFill.position.set(3,2,4);pvScene.add(pvFill);
-const pv=makeSurfer(lookOpts());pv.upper.rotation.z=-0.3;pv.upper.rotation.y=-0.25;pv.root.position.y=-0.75;pvScene.add(pv.root);
+const pv=makeSurfer(lookOpts());pv.upper.rotation.z=-0.3;pv.upper.rotation.y=0.3;pv.root.position.y=-0.75;pvScene.add(pv.root);
 pvCam.position.set(0,2.5,4.1);pvCam.lookAt(0,0.05,0);
 function drawPreview(now:number){
   const w=pvCanvas.clientWidth,h=pvCanvas.clientHeight;if(!w||!h)return;
@@ -538,7 +538,7 @@ function drawPreview(now:number){
   const t=now*0.001,a=Math.sin(t*2.3),b=Math.sin(t*2.3+2.2),c=Math.sin(t*1.1);
   pv.armF.rotation.z=0.25*a+0.35*c;pv.armB.rotation.z=0.25*b-0.35*c;pv.armF.rotation.x=0.1*b;pv.armB.rotation.x=-0.1*a;
   pv.foreF.rotation.z=0.4+0.3*Math.sin(t*2.3+0.7);pv.foreB.rotation.z=-0.4-0.3*Math.sin(t*2.3+2.9);
-  pv.upper.rotation.y=-0.25+0.2*c;pv.rider.scale.y=0.94+0.04*Math.sin(t*2.3+1);
+  pv.upper.rotation.y=0.3+0.15*c;pv.rider.scale.y=0.94+0.04*Math.sin(t*2.3+1);
   pvR.render(pvScene,pvCam);
 }
 function applyLooks(){for(const m of [player.mats,pv.mats]){
@@ -756,7 +756,7 @@ function step(dt){
 
   function animateBody(dt,tk){
     const k=1-Math.exp(-dt*7),u=player.upper,aF=player.armF,aB=player.armB;
-    const twist=clamp(-pl.vf*0.85,-0.95,0.95)+Math.sin(T*2.1)*0.1;
+    const twist=0.3+clamp(-pl.vf*0.85,-0.95,0.95)+Math.sin(T*2.1)*0.1;
     const bend=tk?-0.75:-0.22-0.25*Math.min(1,Math.abs(pl.vf));
     u.rotation.y+=(twist-u.rotation.y)*k;
     u.rotation.z+=(bend-u.rotation.z)*k;
