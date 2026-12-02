@@ -49,9 +49,27 @@ export function makeSurfer(o){
     ft.position.set(f.x,0.09,f.z+0.05);ft.rotation.y=ang;rider.add(ft);});
   const hip=v3(0,0.82,0);
   const upper=new THREE.Group();upper.position.copy(hip);rider.add(upper);
-  upper.add(limb(v3(0,0,0),v3(0.1,0.54,0.03),0.21,top));
-  /* shirt front: a light stripe down the chest (chest faces +z), so front and back read differently */
-  const chest=new THREE.Mesh(new THREE.BoxGeometry(0.07,0.36,0.03),mat(0xfff0dc));chest.position.set(0.07,0.3,0.205);chest.rotation.z=-0.18;upper.add(chest);
+  /* torso: broad shoulders tapering to the waist, flatter front to back, oriented so its width runs along the
+     shoulder line (front shoulder +x+z, back shoulder -x-z) and the chest faces +Z = X cross Y */
+  {const Y=v3(0.1,0.54,0.03).normalize(),sl=v3(0.16,0,0.22);const X=sl.sub(Y.clone().multiplyScalar(sl.dot(Y))).normalize();
+   const Z=new THREE.Vector3().crossVectors(X,Y);
+   const tg=new THREE.CylinderGeometry(0.2,0.15,0.58,8,2);
+   {const p=tg.attributes.position as THREE.BufferAttribute;for(let i=0;i<p.count;i++){const y=p.getY(i);
+     /* chest fullness in the upper half, a slight belly-in at the waist */
+     const k=y>0?1+0.12*Math.sin(Math.PI*y/0.58*1.6):1;p.setX(i,p.getX(i)*1.22*k);p.setZ(i,p.getZ(i)*0.72*k);}
+    tg.computeVertexNormals();}
+   const torso=new THREE.Mesh(tg,top);torso.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z));
+   torso.position.copy(Y).multiplyScalar(0.27);upper.add(torso);
+   /* shoulder caps round off the top corners */
+   [1,-1].forEach(k=>{const cap=new THREE.Mesh(new THREE.IcosahedronGeometry(0.11,0),top);cap.position.copy(Y).multiplyScalar(0.48).addScaledVector(X,0.2*k);upper.add(cap);});
+   /* waistband in the shorts color, so shirt and shorts meet like clothes */
+   const waist=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.16,0.1,8),bot);waist.quaternion.copy(torso.quaternion);waist.scale.set(1.15,1,0.8);
+   waist.position.copy(Y).multiplyScalar(0.02);upper.add(waist);
+   /* neck */
+   upper.add(limb(Y.clone().multiplyScalar(0.52),v3(0.13,0.68,0.04),0.065,skin));
+   /* shirt front: a light stripe down the chest so front and back read differently */
+   const chest=new THREE.Mesh(new THREE.BoxGeometry(0.07,0.34,0.03),mat(0xfff0dc));chest.quaternion.copy(torso.quaternion);
+   chest.position.copy(Y).multiplyScalar(0.3).addScaledVector(Z,0.155);upper.add(chest);}
   /* arm = shoulder group (swings) holding the upper arm and an elbow group (bends) holding forearm + hand */
   const mkArm=(sh,el,ha)=>{const g=new THREE.Group();g.position.copy(sh);
     const e=el.clone().sub(sh),h=ha.clone().sub(el);
