@@ -38,7 +38,6 @@ export function makeSurfer(o){
   const board=new THREE.Mesh(surfboardGeometry(),o.boardTex?mat(0xffffff,{map:o.boardTex,flatShading:false,shininess:80,specular:0x666666}):mat(o.board,{shininess:70}));
   const boardM=board.material as THREE.MeshPhongMaterial;spin.add(board);
   const sm=mat(o.stripe);
-  const pad=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.022,0.3),mat(0x2a2233));pad.position.set(-0.74,0.086,0);spin.add(pad);
   [[-0.98,0,0.3],[-0.8,0.17,0.22],[-0.8,-0.17,0.22]].forEach(([fx,fz,fh])=>{
     const fin=new THREE.Mesh(new THREE.ConeGeometry(0.11,fh,3),sm);fin.position.set(fx,-0.005-fh/2,fz);fin.rotation.set(Math.PI,0,-0.3);fin.scale.z=0.45;spin.add(fin);});
   spin.add(limb(v3(-0.46,0.1,-0.04),v3(-1.02,0.05,-0.06),0.016,mat(0x2a2233)));
