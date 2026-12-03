@@ -86,7 +86,8 @@ export function makeSurfer(o){
     g.userData.fore=fore;upper.add(g);return g;};
   /* relaxed riding arms: elbows soft and low, hands about hip height, front hand ahead, back hand trailing */
   const armF=mkArm(1,v3(0.24,-0.21,0.12),v3(0.52,-0.36,0.18));
-  const armB=mkArm(-1,v3(-0.26,-0.23,-0.14),v3(-0.54,-0.38,-0.18));
+  /* back arm: elbow bent out toward the chest side, hand in front of the back hip instead of trailing aft */
+  const armB=mkArm(-1,v3(-0.12,-0.2,0.16),v3(-0.2,-0.42,0.26));
   const head=new THREE.Group();head.position.set(0.14,0.78,0.04);upper.add(head);
   head.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.16,0),skin));
   const hairM=mat(o.hair);const hair=new THREE.Mesh(new THREE.IcosahedronGeometry(0.17,0),hairM);hair.scale.set(1,0.62,1);hair.position.set(-0.04,0.08,-0.02);head.add(hair);
