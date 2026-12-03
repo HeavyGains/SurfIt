@@ -49,10 +49,14 @@ export function makeSurfer(o){
     ft.position.set(f.x,0.09,f.z+0.05);ft.rotation.y=ang;rider.add(ft);});
   const hip=v3(0,0.82,0);
   const upper=new THREE.Group();upper.position.copy(hip);rider.add(upper);
+  const torsoX=new THREE.Vector3(),torsoY=new THREE.Vector3();
   /* torso: broad shoulders tapering to the waist, flatter front to back, oriented so its width runs along the
      shoulder line (front shoulder +x+z, back shoulder -x-z) and the chest faces +Z = X cross Y */
   {const Y=v3(0.1,0.54,0.03).normalize(),sl=v3(0.16,0,0.22);const X=sl.sub(Y.clone().multiplyScalar(sl.dot(Y))).normalize();
+   /* Jason: turn the torso 90 degrees counter-clockwise seen from above, so the shoulders line up along the board */
+   X.applyAxisAngle(Y,Math.PI/2);
    const Z=new THREE.Vector3().crossVectors(X,Y);
+   torsoX.copy(X);torsoY.copy(Y);
    const tg=new THREE.CylinderGeometry(0.2,0.15,0.58,8,2);
    {const p=tg.attributes.position as THREE.BufferAttribute;for(let i=0;i<p.count;i++){const y=p.getY(i);
      /* chest fullness in the upper half, a slight belly-in at the waist */
@@ -71,16 +75,18 @@ export function makeSurfer(o){
    const chest=new THREE.Mesh(new THREE.BoxGeometry(0.07,0.34,0.03),mat(0xfff0dc));chest.quaternion.copy(torso.quaternion);
    chest.position.copy(Y).multiplyScalar(0.3).addScaledVector(Z,0.155);upper.add(chest);}
   /* arm = shoulder group (swings) holding the upper arm and an elbow group (bends) holding forearm + hand */
-  const mkArm=(sh,el,ha)=>{const g=new THREE.Group();g.position.copy(sh);
-    const e=el.clone().sub(sh),h=ha.clone().sub(el);
+  /* arms hang from the shoulder caps; elbow and hand keep their offsets from the shoulder */
+  const mkArm=(side,el,ha)=>{const sh=torsoY.clone().multiplyScalar(0.46).addScaledVector(torsoX,0.17*side);
+    const g=new THREE.Group();g.position.copy(sh);
+    const e=el.clone(),h=ha.clone().sub(el);
     g.add(limb(v3(0,0,0),e,0.065,top));
     const fore=new THREE.Group();fore.position.copy(e);g.add(fore);
     fore.add(limb(v3(0,0,0),h,0.055,skin));
     const hand=new THREE.Mesh(new THREE.IcosahedronGeometry(0.068,0),skin);hand.position.copy(h);fore.add(hand);
     g.userData.fore=fore;upper.add(g);return g;};
   /* relaxed riding arms: elbows soft and low, hands about hip height, front hand ahead, back hand trailing */
-  const armF=mkArm(v3(0.18,0.48,0.12),v3(0.42,0.27,0.24),v3(0.7,0.12,0.3));
-  const armB=mkArm(v3(0.02,0.48,-0.1),v3(-0.24,0.25,-0.24),v3(-0.52,0.1,-0.28));
+  const armF=mkArm(1,v3(0.24,-0.21,0.12),v3(0.52,-0.36,0.18));
+  const armB=mkArm(-1,v3(-0.26,-0.23,-0.14),v3(-0.54,-0.38,-0.18));
   const head=new THREE.Group();head.position.set(0.14,0.78,0.04);upper.add(head);
   head.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.16,0),skin));
   const hairM=mat(o.hair);const hair=new THREE.Mesh(new THREE.IcosahedronGeometry(0.17,0),hairM);hair.scale.set(1,0.62,1);hair.position.set(-0.04,0.08,-0.02);head.add(hair);
