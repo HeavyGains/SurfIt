@@ -40,68 +40,68 @@ export function makeSurfer(o){
   const sm=mat(o.stripe);
   [[-0.98,0,0.3],[-0.8,0.17,0.22],[-0.8,-0.17,0.22]].forEach(([fx,fz,fh])=>{
     const fin=new THREE.Mesh(new THREE.ConeGeometry(0.11,fh,3),sm);fin.position.set(fx,-0.005-fh/2,fz);fin.rotation.set(Math.PI,0,-0.3);fin.scale.z=0.45;spin.add(fin);});
-  spin.add(limb(v3(-0.46,0.1,-0.04),v3(-1.02,0.05,-0.06),0.016,mat(0x2a2233)));
+  spin.add(limb(v3(-0.44,0.1,-0.06),v3(-1.02,0.05,-0.06),0.016,mat(0x2a2233)));
   const skin=mat(o.skin),top=mat(o.top),bot=mat(o.bottom);
-  /* Jason's sketch: wide stance, feet well apart across the middle of the board, knees bent in a low athletic crouch */
-  const fB=v3(-0.56,0.07,0),fF=v3(0.54,0.07,0),kB=v3(-0.42,0.38,0.2),kF=v3(0.46,0.38,0.16),hB=v3(-0.12,0.72,0),hF=v3(0.1,0.72,0);
-  rider.add(limb(fB,kB,0.08,skin),limb(fF,kF,0.08,skin),limb(kB,hB,0.1,bot),limb(kF,hF,0.1,bot));
-  /* feet across the board like a real stance (toes toward the chest side), front foot angled a little toward the nose */
-  [[fB,-0.12],[fF,0.35]].forEach(([f,ang]:any)=>{const ft=new THREE.Mesh(new THREE.BoxGeometry(0.11,0.06,0.22),skin);
-    ft.position.set(f.x,0.09,f.z+0.05);ft.rotation.y=ang;rider.add(ft);});
-  const hip=v3(0,0.7,0);
-  const upper=new THREE.Group();upper.position.copy(hip);rider.add(upper);
-  const torsoX=new THREE.Vector3(),torsoY=new THREE.Vector3();
-  /* torso: broad shoulders tapering to the waist, flatter front to back, oriented so its width runs along the
-     shoulder line (front shoulder +x+z, back shoulder -x-z) and the chest faces +Z = X cross Y */
-  {const Y=v3(0.1,0.54,0.03).normalize(),sl=v3(0.16,0,0.22);const X=sl.sub(Y.clone().multiplyScalar(sl.dot(Y))).normalize();
-   /* Jason: turn the torso 90 degrees counter-clockwise seen from above, so the shoulders line up along the board */
-   X.applyAxisAngle(Y,Math.PI/2);
-   const Z=new THREE.Vector3().crossVectors(X,Y);
-   torsoX.copy(X);torsoY.copy(Y);
-   const tg=new THREE.CylinderGeometry(0.2,0.15,0.58,8,2);
+  /* skeleton from Jason's ChatGPT pose reference (joint table in meters: origin board deck centre, x to the nose,
+     y up, z toward the chest side), lifted 0.04 to sit on the deck. Regular stance, front = left side.
+     Tuned from the table: hips dropped and knees pushed toward the toes for the crouch the drawing shows. */
+  const J=(x,y,z)=>v3(x,y+0.04,z);
+  const aF=J(0.32,0.05,0.08),kF=J(0.30,0.48,0.27),hF=J(0.20,0.86,0.06);
+  const aB=J(-0.44,0.05,-0.06),kB=J(-0.38,0.49,0.14),hB=J(-0.31,0.87,-0.12);
+  const sF=J(0.21,1.33,0.26),eF=J(0.52,1.24,0.32),wF=J(0.72,1.2,0.34);
+  const sB=J(-0.25,1.34,0.02),eB=J(-0.4,1.16,-0.04),wB=J(-0.52,0.98,-0.06);
+  const neck=J(0.04,1.42,0.15),headC=J(0.12,1.56,0.17);
+  /* legs: shins in skin, thighs in the shorts colour, rounded knees */
+  rider.add(limb(aB,kB,0.075,skin),limb(aF,kF,0.075,skin),limb(kB,hB,0.1,bot),limb(kF,hF,0.1,bot));
+  [kB,kF].forEach(k=>{const kn=new THREE.Mesh(new THREE.IcosahedronGeometry(0.085,0),bot);kn.position.copy(k);kn.position.y+=0.05;rider.add(kn);});
+  /* feet across the board (toes toward the chest side), front foot angled a little toward the nose */
+  [[aB,-0.12],[aF,0.35]].forEach(([f,ang]:any)=>{const ft=new THREE.Mesh(new THREE.BoxGeometry(0.11,0.06,0.24),skin);
+    ft.position.set(f.x,0.1,f.z+0.05);ft.rotation.y=ang;rider.add(ft);});
+  /* upper body pivots at the middle of the hips; everything above is placed relative to that point */
+  const pelvis=hF.clone().add(hB).multiplyScalar(0.5);
+  const upper=new THREE.Group();upper.position.copy(pelvis);rider.add(upper);
+  const L=(p)=>p.clone().sub(pelvis);
+  /* hips/shorts block joining the thighs */
+  {const hx=L(hF).sub(L(hB));const w=hx.length();const hip=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.5,1,8),bot);
+   hip.scale.set(0.16,w+0.16,0.13);hip.quaternion.setFromUnitVectors(v3(0,1,0),hx.normalize());upper.add(hip);}
+  /* torso: wide at the shoulders, tapering to the waist, flatter front to back. Its width runs along the
+     shoulder line and the chest faces Z = X cross Y. */
+  {const Y=L(neck).normalize(),sl=sF.clone().sub(sB);const X=sl.sub(Y.clone().multiplyScalar(sl.dot(Y))).normalize();
+   const Z=new THREE.Vector3().crossVectors(X,Y);const len=L(neck).length();
+   const tg=new THREE.CylinderGeometry(0.2,0.15,len,8,2);
    {const p=tg.attributes.position as THREE.BufferAttribute;for(let i=0;i<p.count;i++){const y=p.getY(i);
-     /* chest fullness in the upper half, a slight belly-in at the waist */
-     const k=y>0?1+0.12*Math.sin(Math.PI*y/0.58*1.6):1;p.setX(i,p.getX(i)*1.22*k);p.setZ(i,p.getZ(i)*0.72*k);}
+     const k=y>0?1+0.12*Math.sin(Math.PI*y/len*1.6):1;p.setX(i,p.getX(i)*1.25*k);p.setZ(i,p.getZ(i)*0.7*k);}
     tg.computeVertexNormals();}
-   const torso=new THREE.Mesh(tg,top);torso.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z));
-   torso.position.copy(Y).multiplyScalar(0.27);upper.add(torso);
-   /* shoulder caps round off the top corners */
-   [1,-1].forEach(k=>{const cap=new THREE.Mesh(new THREE.IcosahedronGeometry(0.11,0),top);cap.position.copy(Y).multiplyScalar(0.48).addScaledVector(X,0.2*k);upper.add(cap);});
-   /* waistband in the shorts color, so shirt and shorts meet like clothes */
-   const waist=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.16,0.1,8),bot);waist.quaternion.copy(torso.quaternion);waist.scale.set(1.15,1,0.8);
-   waist.position.copy(Y).multiplyScalar(0.02);upper.add(waist);
-   /* neck */
-   upper.add(limb(Y.clone().multiplyScalar(0.52),v3(0.13,0.68,0.04),0.065,skin));
-   /* shirt front: a light stripe down the chest so front and back read differently */
-   const chest=new THREE.Mesh(new THREE.BoxGeometry(0.07,0.34,0.03),mat(0xfff0dc));chest.quaternion.copy(torso.quaternion);
-   chest.position.copy(Y).multiplyScalar(0.3).addScaledVector(Z,0.155);upper.add(chest);}
+   const q=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z));
+   const torso=new THREE.Mesh(tg,top);torso.quaternion.copy(q);torso.position.copy(L(neck)).multiplyScalar(0.5);upper.add(torso);
+   [sF,sB].forEach(sh=>{const cap=new THREE.Mesh(new THREE.IcosahedronGeometry(0.1,0),top);cap.position.copy(L(sh));upper.add(cap);});
+   const waist=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.16,0.1,8),bot);waist.quaternion.copy(q);waist.scale.set(1.15,1,0.8);
+   waist.position.copy(Y).multiplyScalar(0.05);upper.add(waist);
+   /* shirt front stripe so front and back read differently */
+   const chest=new THREE.Mesh(new THREE.BoxGeometry(0.07,len*0.6,0.03),mat(0xfff0dc));chest.quaternion.copy(q);
+   chest.position.copy(Y).multiplyScalar(len*0.55).addScaledVector(Z,0.145);upper.add(chest);}
+  /* neck up to the head */
+  upper.add(limb(L(neck),L(headC).add(v3(0,-0.1,0)),0.06,skin));
   /* arm = shoulder group (swings) holding the upper arm and an elbow group (bends) holding forearm + hand */
-  /* arms hang from the shoulder caps; elbow and hand keep their offsets from the shoulder */
-  const mkArm=(side,el,ha)=>{const sh=torsoY.clone().multiplyScalar(0.46).addScaledVector(torsoX,0.17*side);
-    const g=new THREE.Group();g.position.copy(sh);
-    const e=el.clone(),h=ha.clone().sub(el);
-    g.add(limb(v3(0,0,0),e,0.065,top));
+  const mkArm=(sh,el,wr)=>{const g=new THREE.Group();g.position.copy(L(sh));
+    const e=el.clone().sub(sh),h=wr.clone().sub(el);
+    g.add(limb(v3(0,0,0),e,0.06,top));
     const fore=new THREE.Group();fore.position.copy(e);g.add(fore);
-    fore.add(limb(v3(0,0,0),h,0.055,skin));
-    const hand=new THREE.Mesh(new THREE.IcosahedronGeometry(0.068,0),skin);hand.position.copy(h);fore.add(hand);
+    fore.add(limb(v3(0,0,0),h,0.05,skin));
+    const hand=new THREE.Mesh(new THREE.IcosahedronGeometry(0.06,0),skin);hand.position.copy(h).multiplyScalar(1.08);fore.add(hand);
     g.userData.fore=fore;upper.add(g);return g;};
-  /* relaxed riding arms: elbows soft and low, hands about hip height, front hand ahead, back hand trailing */
-  /* front arm reaches toward the nose at about shoulder height, elbow soft, ending in a fist */
-  const armF=mkArm(1,v3(0.25,-0.05,0.08),v3(0.5,0.0,0.08));
-  /* back arm hangs down by the back hip, elbow a little bent */
-  const armB=mkArm(-1,v3(-0.07,-0.24,0.06),v3(-0.14,-0.45,0.06));
-  const head=new THREE.Group();head.position.set(0.14,0.78,0.04);upper.add(head);
-  head.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.16,0),skin));
-  const hairM=mat(o.hair);const hair=new THREE.Mesh(new THREE.IcosahedronGeometry(0.17,0),hairM);hair.scale.set(1,0.62,1);hair.position.set(-0.04,0.08,-0.02);head.add(hair);
-  const tuft=new THREE.Mesh(new THREE.IcosahedronGeometry(0.085,0),hair.material);tuft.position.set(-0.19,0.07,-0.02);head.add(tuft);
-  /* face: looks over the front shoulder toward the nose, so you can tell which way the surfer faces.
-     Shades and nose sit on the face group's +x side. */
-  const face=new THREE.Group();face.rotation.y=-0.35;head.add(face);
+  const armF=mkArm(sF,eF,wF),armB=mkArm(sB,eB,wB);
+  const head=new THREE.Group();head.position.copy(L(headC));upper.add(head);
+  head.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.14,0),skin));
+  const hairM=mat(o.hair);const hair=new THREE.Mesh(new THREE.IcosahedronGeometry(0.15,0),hairM);hair.scale.set(1,0.62,1);hair.position.set(-0.035,0.07,-0.02);head.add(hair);
+  const tuft=new THREE.Mesh(new THREE.IcosahedronGeometry(0.075,0),hair.material);tuft.position.set(-0.17,0.06,-0.02);head.add(tuft);
+  /* face looks toward the nose, a little toward the chest side. Shades and nose sit on the face group's +x side. */
+  const face=new THREE.Group();face.rotation.y=-0.3;head.add(face);
   const shadesM=mat(0x14151c,{shininess:90,specular:0x8899aa});
-  const shades=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.065,0.25),shadesM);shades.position.set(0.135,0.025,0);face.add(shades);
-  const strap=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.03,0.29),shadesM);strap.position.set(0.02,0.03,0);face.add(strap);
-  const nose=new THREE.Mesh(new THREE.ConeGeometry(0.035,0.08,4),skin);nose.rotation.z=-Math.PI/2;nose.position.set(0.17,-0.035,0);face.add(nose);
-  const mouth=new THREE.Mesh(new THREE.BoxGeometry(0.02,0.018,0.07),mat(0x6a2a24));mouth.position.set(0.148,-0.085,0);face.add(mouth);
+  const shades=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.06,0.22),shadesM);shades.position.set(0.12,0.02,0);face.add(shades);
+  const strap=new THREE.Mesh(new THREE.BoxGeometry(0.18,0.03,0.26),shadesM);strap.position.set(0.02,0.025,0);face.add(strap);
+  const nose=new THREE.Mesh(new THREE.ConeGeometry(0.03,0.07,4),skin);nose.rotation.z=-Math.PI/2;nose.position.set(0.15,-0.03,0);face.add(nose);
+  const mouth=new THREE.Mesh(new THREE.BoxGeometry(0.02,0.016,0.06),mat(0x6a2a24));mouth.position.set(0.13,-0.075,0);face.add(mouth);
   /* materials, so the title screen can recolor the player's surfer and board in place */
   const mats={board:boardM,stripe:sm,skin,top,bottom:bot,hair:hairM};
   const foreF=armF.userData.fore as THREE.Group,foreB=armB.userData.fore as THREE.Group;
