@@ -6,6 +6,9 @@ import { pickGoals, checkGoals, finishGoals } from './goals';
 import { recordRun, loadProgress } from './progress';
 import { SURFERS, loadLooks, saveLooks } from './looks';
 import { BOARDS, boardCanvas, boardTexture } from './boards';
+import { useModelFigure } from './models';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import surferUrl from './assets/surfer.glb?url';
 import { mat, makeSurfer, makeSeal, makeTurtle, makeBuoy, makeFin, makeBoat } from './models';
 
 export function startGame(): void {
@@ -557,6 +560,8 @@ function renderLauncher(){
   [['tSurfers',SURFERS,looks.surfer.id],['tBoards',BOARDS,looks.board.id]].forEach(([id,list,cur]:any)=>
     [...$(id).children].forEach((b,i)=>b.setAttribute('aria-pressed',String(list[i].id===cur))));
 }
+/* modelled surfer: load once, then swap it onto the player and the launcher preview */
+new GLTFLoader().load(surferUrl,g=>{useModelFigure(player,g.scene);useModelFigure(pv,g.scene);},undefined,e=>console.warn('surfer model',e));
 picker($('tSurfers'),SURFERS,it=>looks.surfer=it,it=>`linear-gradient(135deg,${hex(it.top)} 55%,${hex(it.skin)} 55% 75%,${hex(it.hair)} 75%)`);
 picker($('tBoards'),BOARDS,it=>looks.board=it,it=>`center/cover url(${boardCanvas(it).toDataURL()})`);
 $('tBoards').classList.add('boards');
