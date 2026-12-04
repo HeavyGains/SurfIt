@@ -182,3 +182,7 @@ body.titling .hud{opacity:0;pointer-events:none}
 .card button.swatch:active{transform:scale(.94)}
 .preview{display:block;width:100%;height:150px;margin:-6px 0 -4px;border-radius:14px;background:radial-gradient(ellipse at 50% 80%,rgba(95,240,214,.22),transparent 65%)}
 @media (orientation:landscape) and (max-height:500px){.preview{height:110px}}
+/* board swatches show the deck design as a little board */
+.swatches.boards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.card .swatches.boards button.swatch{width:100%;height:30px;border-radius:15px 40% 40% 15px / 15px 50% 50% 15px}
+.prow[hidden],.swatches[hidden]{display:none}

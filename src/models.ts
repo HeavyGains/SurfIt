@@ -11,41 +11,100 @@ export function limb(a,b,r,m){
   me.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());return me;
 }
 export const v3=(x,y,z)=>new THREE.Vector3(x,y,z);
+const BL=1.18,BW=0.3;
+function boardHalfWidth(u:number){const c=-0.1;
+  if(u>=c){const t=(u-c)/(1-c);return BW*Math.pow(Math.max(0,1-Math.pow(t,2.2)),0.62);}
+  const t=(c-u)/(1+c);return BW*(1-0.42*Math.pow(t,2.4));}
+function surfboardGeometry(){
+  const N=34,M=16,pos:number[]=[],uv:number[]=[],idx:number[]=[];
+  for(let i=0;i<=N;i++){const u=-1+2*i/N,w=boardHalfWidth(u),th=0.07*(1-0.55*u*u)+0.012,
+      rock=u>0?0.13*u*u*u:0.035*u*u;
+    for(let j=0;j<M;j++){const a=j/M*Math.PI*2,c=Math.cos(a),sn=Math.sin(a);
+      const z=w*Math.sign(c)*Math.pow(Math.abs(c),0.45);
+      const y=(sn>0?th*Math.pow(sn,0.7):th*0.55*-Math.pow(-sn,0.9))+rock;
+      pos.push(u*BL,y,z);uv.push((u+1)/2,0.5+z/(2*BW));}}
+  for(let i=0;i<N;i++)for(let j=0;j<M;j++){const a=i*M+j,b=i*M+(j+1)%M,c=a+M,d=b+M;idx.push(a,c,b,b,c,d);}
+  /* squash tail cap */
+  const cap=pos.length/3;pos.push(-BL,0.035+0.07*0.45*0.3,0);uv.push(0,0.5);
+  for(let j=0;j<M;j++)idx.push(cap,j,(j+1)%M);
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g;
+}
 export function makeSurfer(o){
   const root=new THREE.Group(),spin=new THREE.Group(),rider=new THREE.Group();
   root.add(spin);spin.add(rider);
-  /* board: pointed nose with a little rocker, fuller tail, twin pinlines, tail pad, three fins */
-  const bg=new THREE.SphereGeometry(1,14,4);bg.scale(1.18,0.075,0.31);
-  {const p=bg.attributes.position as THREE.BufferAttribute;for(let i=0;i<p.count;i++){const u=p.getX(i)/1.18;
-    if(u>0){p.setZ(i,p.getZ(i)*(1-0.4*u*u));p.setY(i,p.getY(i)+0.11*u*u*u);}
-    else{p.setZ(i,p.getZ(i)*(1+2.4*u*u*(1-u*u)));p.setY(i,p.getY(i)+0.03*u*u);}}
-   bg.computeVertexNormals();}
-  const boardM=mat(o.board,{shininess:70});const board=new THREE.Mesh(bg,boardM);spin.add(board);
+  /* board: shortboard outline (pointed nose, wide point just ahead of center, squash tail), domed deck,
+     rounded rails, nose rocker. UVs run tail->nose and rail->rail so a design texture lays on the deck. */
+  const board=new THREE.Mesh(surfboardGeometry(),o.boardTex?mat(0xffffff,{map:o.boardTex,flatShading:false,shininess:80,specular:0x666666}):mat(o.board,{shininess:70}));
+  const boardM=board.material as THREE.MeshPhongMaterial;spin.add(board);
   const sm=mat(o.stripe);
-  for(let k=-1;k<=1;k+=2){const stripe=new THREE.Mesh(new THREE.BoxGeometry(1.55,0.02,0.04),sm);stripe.position.set(0.05,0.066,k*0.075);spin.add(stripe);}
-  const pad=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.022,0.3),mat(0x2a2233));pad.position.set(-0.74,0.06,0);spin.add(pad);
   [[-0.98,0,0.3],[-0.8,0.17,0.22],[-0.8,-0.17,0.22]].forEach(([fx,fz,fh])=>{
-    const fin=new THREE.Mesh(new THREE.ConeGeometry(0.11,fh,3),sm);fin.position.set(fx,-0.04-fh/2,fz);fin.rotation.set(Math.PI,0,-0.3);fin.scale.z=0.45;spin.add(fin);});
-  spin.add(limb(v3(-0.46,0.1,-0.04),v3(-1.02,0.05,-0.06),0.016,mat(0x2a2233)));
+    const fin=new THREE.Mesh(new THREE.ConeGeometry(0.11,fh,3),sm);fin.position.set(fx,-0.005-fh/2,fz);fin.rotation.set(Math.PI,0,-0.3);fin.scale.z=0.45;spin.add(fin);});
   const skin=mat(o.skin),top=mat(o.top),bot=mat(o.bottom);
-  const fB=v3(-0.46,0.07,0),fF=v3(0.44,0.07,0),kB=v3(-0.36,0.46,0.14),kF=v3(0.4,0.46,0.1),hB=v3(-0.12,0.84,0),hF=v3(0.1,0.84,0);
-  rider.add(limb(fB,kB,0.08,skin),limb(fF,kF,0.08,skin),limb(kB,hB,0.1,bot),limb(kF,hF,0.1,bot));
-  [fB,fF].forEach(f=>{const ft=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.06,0.11),skin);ft.position.set(f.x+0.03,0.09,f.z+0.02);rider.add(ft);});
-  const hip=v3(0,0.82,0);
-  const upper=new THREE.Group();upper.position.copy(hip);rider.add(upper);
-  upper.add(limb(v3(0,0,0),v3(0.1,0.54,0.03),0.21,top));
-  const mkArm=(sh,el,ha)=>{const g=new THREE.Group();g.position.copy(sh);
-    g.add(limb(v3(0,0,0),el.clone().sub(sh),0.065,top),limb(el.clone().sub(sh),ha.clone().sub(sh),0.055,skin));
-    const hand=new THREE.Mesh(new THREE.IcosahedronGeometry(0.068,0),skin);hand.position.copy(ha).sub(sh);g.add(hand);upper.add(g);return g;};
-  const armF=mkArm(v3(0.18,0.48,0.12),v3(0.48,0.33,0.24),v3(0.8,0.2,0.3));
-  const armB=mkArm(v3(0.02,0.48,-0.1),v3(-0.34,0.36,-0.2),v3(-0.68,0.3,-0.18));
-  const head=new THREE.Group();head.position.set(0.14,0.78,0.04);upper.add(head);
-  head.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.16,0),skin));
-  const hairM=mat(o.hair);const hair=new THREE.Mesh(new THREE.IcosahedronGeometry(0.17,0),hairM);hair.scale.set(1,0.62,1);hair.position.set(-0.04,0.08,-0.02);head.add(hair);
-  const tuft=new THREE.Mesh(new THREE.IcosahedronGeometry(0.085,0),hair.material);tuft.position.set(-0.19,0.07,-0.02);head.add(tuft);
+  /* skeleton from Jason's ChatGPT pose reference (joint table in meters: origin board deck centre, x to the nose,
+     y up, z toward the chest side), lifted 0.04 to sit on the deck. Regular stance, front = left side.
+     Tuned from the table: hips dropped and knees pushed toward the toes for the crouch the drawing shows. */
+  const J=(x,y,z)=>v3(x,y+0.04,z);
+  const aF=J(0.32,0.05,0.08),kF=J(0.30,0.48,0.27),hF=J(0.20,0.86,0.06);
+  const aB=J(-0.44,0.05,-0.06),kB=J(-0.38,0.49,0.14),hB=J(-0.31,0.87,-0.12);
+  const sF=J(0.21,1.33,0.26),eF=J(0.52,1.24,0.32),wF=J(0.72,1.2,0.34);
+  const sB=J(-0.25,1.34,0.02),eB=J(-0.4,1.16,-0.04),wB=J(-0.52,0.98,-0.06);
+  const neck=J(0.04,1.42,0.15),headC=J(0.12,1.56,0.17);
+  /* legs: shins in skin, thighs in the shorts colour, rounded knees */
+  rider.add(limb(aB,kB,0.075,skin),limb(aF,kF,0.075,skin),limb(kB,hB,0.1,bot),limb(kF,hF,0.1,bot));
+  [kB,kF].forEach(k=>{const kn=new THREE.Mesh(new THREE.IcosahedronGeometry(0.085,0),bot);kn.position.copy(k);kn.position.y+=0.05;rider.add(kn);});
+  /* feet across the board (toes toward the chest side), front foot angled a little toward the nose */
+  [[aB,-0.12],[aF,0.35]].forEach(([f,ang]:any)=>{const ft=new THREE.Mesh(new THREE.BoxGeometry(0.11,0.06,0.24),skin);
+    ft.position.set(f.x,0.1,f.z+0.05);ft.rotation.y=ang;rider.add(ft);});
+  /* upper body pivots at the middle of the hips; everything above is placed relative to that point */
+  const pelvis=hF.clone().add(hB).multiplyScalar(0.5);
+  const upper=new THREE.Group();upper.position.copy(pelvis);rider.add(upper);
+  const L=(p)=>p.clone().sub(pelvis);
+  /* hips/shorts block joining the thighs */
+  {const hx=L(hF).sub(L(hB));const w=hx.length();const hip=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.5,1,8),bot);
+   hip.scale.set(0.16,w+0.16,0.13);hip.quaternion.setFromUnitVectors(v3(0,1,0),hx.normalize());upper.add(hip);}
+  /* torso: wide at the shoulders, tapering to the waist, flatter front to back. Its width runs along the
+     shoulder line and the chest faces Z = X cross Y. */
+  {const Y=L(neck).normalize(),sl=sF.clone().sub(sB);const X=sl.sub(Y.clone().multiplyScalar(sl.dot(Y))).normalize();
+   const Z=new THREE.Vector3().crossVectors(X,Y);const len=L(neck).length();
+   const tg=new THREE.CylinderGeometry(0.2,0.15,len,8,2);
+   {const p=tg.attributes.position as THREE.BufferAttribute;for(let i=0;i<p.count;i++){const y=p.getY(i);
+     const k=y>0?1+0.12*Math.sin(Math.PI*y/len*1.6):1;p.setX(i,p.getX(i)*1.25*k);p.setZ(i,p.getZ(i)*0.7*k);}
+    tg.computeVertexNormals();}
+   const q=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z));
+   const torso=new THREE.Mesh(tg,top);torso.quaternion.copy(q);torso.position.copy(L(neck)).multiplyScalar(0.5);upper.add(torso);
+   [sF,sB].forEach(sh=>{const cap=new THREE.Mesh(new THREE.IcosahedronGeometry(0.1,0),top);cap.position.copy(L(sh));upper.add(cap);});
+   const waist=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.16,0.1,8),bot);waist.quaternion.copy(q);waist.scale.set(1.15,1,0.8);
+   waist.position.copy(Y).multiplyScalar(0.05);upper.add(waist);
+   /* shirt front stripe so front and back read differently */
+   const chest=new THREE.Mesh(new THREE.BoxGeometry(0.07,len*0.6,0.03),mat(0xfff0dc));chest.quaternion.copy(q);
+   chest.position.copy(Y).multiplyScalar(len*0.55).addScaledVector(Z,0.145);upper.add(chest);}
+  /* neck up to the head */
+  upper.add(limb(L(neck),L(headC).add(v3(0,-0.1,0)),0.06,skin));
+  /* arm = shoulder group (swings) holding the upper arm and an elbow group (bends) holding forearm + hand */
+  const mkArm=(sh,el,wr)=>{const g=new THREE.Group();g.position.copy(L(sh));
+    const e=el.clone().sub(sh),h=wr.clone().sub(el);
+    g.add(limb(v3(0,0,0),e,0.06,top));
+    const fore=new THREE.Group();fore.position.copy(e);g.add(fore);
+    fore.add(limb(v3(0,0,0),h,0.05,skin));
+    const hand=new THREE.Mesh(new THREE.IcosahedronGeometry(0.06,0),skin);hand.position.copy(h).multiplyScalar(1.08);fore.add(hand);
+    g.userData.fore=fore;upper.add(g);return g;};
+  const armF=mkArm(sF,eF,wF),armB=mkArm(sB,eB,wB);
+  const head=new THREE.Group();head.position.copy(L(headC));upper.add(head);
+  head.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.14,0),skin));
+  const hairM=mat(o.hair);const hair=new THREE.Mesh(new THREE.IcosahedronGeometry(0.15,0),hairM);hair.scale.set(1,0.62,1);hair.position.set(-0.035,0.07,-0.02);head.add(hair);
+  const tuft=new THREE.Mesh(new THREE.IcosahedronGeometry(0.075,0),hair.material);tuft.position.set(-0.17,0.06,-0.02);head.add(tuft);
+  /* face looks toward the nose, a little toward the chest side. Shades and nose sit on the face group's +x side. */
+  const face=new THREE.Group();face.rotation.y=-0.3;head.add(face);
+  const shadesM=mat(0x14151c,{shininess:90,specular:0x8899aa});
+  const shades=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.06,0.22),shadesM);shades.position.set(0.12,0.02,0);face.add(shades);
+  const strap=new THREE.Mesh(new THREE.BoxGeometry(0.18,0.03,0.26),shadesM);strap.position.set(0.02,0.025,0);face.add(strap);
+  const nose=new THREE.Mesh(new THREE.ConeGeometry(0.03,0.07,4),skin);nose.rotation.z=-Math.PI/2;nose.position.set(0.15,-0.03,0);face.add(nose);
+  const mouth=new THREE.Mesh(new THREE.BoxGeometry(0.02,0.016,0.06),mat(0x6a2a24));mouth.position.set(0.13,-0.075,0);face.add(mouth);
   /* materials, so the title screen can recolor the player's surfer and board in place */
   const mats={board:boardM,stripe:sm,skin,top,bottom:bot,hair:hairM};
-  return {root,spin,rider,upper,armF,armB,head,mats};
+  const foreF=armF.userData.fore as THREE.Group,foreB=armB.userData.fore as THREE.Group;
+  return {root,spin,rider,upper,armF,armB,foreF,foreB,head,mats};
 }
 export function makeSeal(){
   const g=new THREE.Group();const m=mat(0x3a3f4c),m2=mat(0x52586a);
@@ -97,4 +156,24 @@ export function makeBoat(){
   const mast=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.9,4),mat(0x6b4a3a));mast.position.set(-1.7,1.1,0);g.add(mast);
   const flag=new THREE.Mesh(new THREE.ConeGeometry(0.16,0.42,3),mat(0xff6b4a));flag.scale.z=0.2;flag.rotation.z=Math.PI/2;flag.position.set(-1.93,1.4,0);g.add(flag);
   return g;
+}
+
+/* Swap a surfer's built-from-shapes body for a modelled figure (Jason's Tripo surfer, src/assets/surfer.glb).
+   The figure has no rig, so it rides inside the rider group: crouch, lean, paddling and wipeouts still move
+   it as a whole, but arms don't animate on their own until a rigged version arrives.
+   Model units: back foot (-0.315, z 0.030), front foot (0.194, z -0.089), soles at y 0.035, figure 0.642 tall;
+   nose +x, chest +z. Sized to Tripo's own board ratio (board about 1.56x his height) and turned so both feet
+   sit on the stringer. */
+export function useModelFigure(sur, scene: THREE.Object3D){
+  sur.rider.traverse(o=>{if((o as THREE.Mesh).isMesh)o.visible=false;});
+  const fig=scene.clone(true);const s=1.5/0.642;
+  fig.traverse(o=>{const m=o as THREE.Mesh;if(!m.isMesh)return;const src=m.material as THREE.MeshStandardMaterial;
+    const map=src.map;if(map)map.encoding=THREE.LinearEncoding;
+    m.material=mat(0xffffff,{map,flatShading:false,shininess:8,side:THREE.DoubleSide});});
+  const midX=(-0.315+0.194)/2,midZ=(0.030-0.089)/2;
+  fig.scale.setScalar(s);fig.position.set(-midX*s,-0.035*s,-midZ*s);
+  const pivot=new THREE.Group();pivot.add(fig);
+  pivot.rotation.y=-Math.atan2(0.089+0.030,0.194+0.315);
+  pivot.position.set(-0.08,0.085,0);
+  sur.rider.add(pivot);sur.fig=pivot;
 }

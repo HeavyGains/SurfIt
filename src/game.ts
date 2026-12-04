@@ -4,7 +4,11 @@ import { SFX } from './audio';
 import { clamp, lerp, sstep, rnd, $, fmt } from './util';
 import { pickGoals, checkGoals, finishGoals } from './goals';
 import { recordRun, loadProgress } from './progress';
-import { SURFERS, BOARDS, loadLooks, saveLooks } from './looks';
+import { SURFERS, loadLooks, saveLooks } from './looks';
+import { BOARDS, boardCanvas, boardTexture } from './boards';
+import { useModelFigure } from './models';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import surferUrl from './assets/surfer.glb?url';
 import { mat, makeSurfer, makeSeal, makeTurtle, makeBuoy, makeFin, makeBoat } from './models';
 
 export function startGame(): void {
@@ -266,7 +270,8 @@ function updateWave(){
 
 /* ---------- player ---------- */
 const looks=loadLooks();
-const player=makeSurfer({...looks.surfer,...looks.board});
+const lookOpts=()=>({...looks.surfer,board:0xffffff,stripe:looks.board.fin,boardTex:boardTexture(looks.board)});
+const player=makeSurfer(lookOpts());
 scene.add(player.root);
 const pl:any={tq:[],tDone:[],spinA:0,flipA:0,prone:0,wipe:0,camY:2,landT:0,qAir:new THREE.Quaternion(),f:0.45,vf:0,fT:0.45,xs:10,air:false,airT:0,z0:0,y0:0,lean:0,barrelT:0,lastSign:0,snapCd:0,pos:new THREE.Vector3(),fwd:new THREE.Vector3(1,0,0),side:new THREE.Vector3(0,0,1),up:new THREE.Vector3(0,1,0)};
 const AIR_DUR=1.4;
@@ -526,17 +531,22 @@ const pvScene=new THREE.Scene(),pvCam=new THREE.PerspectiveCamera(32,1,0.1,50);
 pvScene.add(new THREE.HemisphereLight(0xffd8c0,0x2a6a78,0.9));
 const pvSun=new THREE.DirectionalLight(0xffb27a,0.7);pvSun.position.set(-3,4,3);pvScene.add(pvSun);
 const pvFill=new THREE.DirectionalLight(0xffe6d8,0.45);pvFill.position.set(3,2,4);pvScene.add(pvFill);
-const pv=makeSurfer({...looks.surfer,...looks.board});pv.root.position.y=-0.75;pvScene.add(pv.root);
-pvCam.position.set(0,1.35,4.6);pvCam.lookAt(0,0.0,0);
+const pv=makeSurfer(lookOpts());pv.upper.rotation.z=0;pv.upper.rotation.y=0;pv.root.position.y=-0.75;pvScene.add(pv.root);
+pvCam.position.set(0,2.5,4.1);pvCam.lookAt(0,0.05,0);
 function drawPreview(now:number){
   const w=pvCanvas.clientWidth,h=pvCanvas.clientHeight;if(!w||!h)return;
   if(pvCanvas.width!==Math.round(w*pvR.getPixelRatio())){pvR.setSize(w,h,false);pvCam.aspect=w/h;pvCam.updateProjectionMatrix();}
   pv.root.rotation.y=now*0.0006;pv.root.position.y=-0.75+Math.sin(now*0.002)*0.04;
+  /* idle riding: arms sway and elbows flex, knees bob, torso twists a little */
+  const t=now*0.001,a=Math.sin(t*2.3),b=Math.sin(t*2.3+2.2),c=Math.sin(t*1.1);
+  pv.armF.rotation.z=0.12*a+0.15*c;pv.armB.rotation.z=0.12*b-0.12*c;pv.armF.rotation.x=0.1*b;pv.armB.rotation.x=-0.1*a;
+  pv.foreF.rotation.z=0.15+0.15*Math.sin(t*2.3+0.7);pv.foreB.rotation.z=-0.2-0.15*Math.sin(t*2.3+2.9);
+  pv.upper.rotation.y=0.12*c;pv.rider.scale.y=0.94+0.04*Math.sin(t*2.3+1);
   pvR.render(pvScene,pvCam);
 }
 function applyLooks(){for(const m of [player.mats,pv.mats]){
   m.top.color.setHex(looks.surfer.top);m.bottom.color.setHex(looks.surfer.bottom);m.skin.color.setHex(looks.surfer.skin);m.hair.color.setHex(looks.surfer.hair);
-  m.board.color.setHex(looks.board.board);m.stripe.color.setHex(looks.board.stripe);}}
+  m.board.map=boardTexture(looks.board);m.stripe.color.setHex(looks.board.fin);}}
 const hex=(n:number)=>'#'+n.toString(16).padStart(6,'0');
 function picker(host:HTMLElement,items:any[],pick:(it:any)=>void,paint:(it:any)=>string){
   host.replaceChildren(...items.map(it=>{const b=document.createElement('button');b.type='button';b.className='swatch';
@@ -550,8 +560,11 @@ function renderLauncher(){
   [['tSurfers',SURFERS,looks.surfer.id],['tBoards',BOARDS,looks.board.id]].forEach(([id,list,cur]:any)=>
     [...$(id).children].forEach((b,i)=>b.setAttribute('aria-pressed',String(list[i].id===cur))));
 }
+/* modelled surfer: load once, then swap it onto the player and the launcher preview */
+new GLTFLoader().load(surferUrl,g=>{useModelFigure(player,g.scene);useModelFigure(pv,g.scene);},undefined,e=>console.warn('surfer model',e));
 picker($('tSurfers'),SURFERS,it=>looks.surfer=it,it=>`linear-gradient(135deg,${hex(it.top)} 55%,${hex(it.skin)} 55% 75%,${hex(it.hair)} 75%)`);
-picker($('tBoards'),BOARDS,it=>looks.board=it,it=>`linear-gradient(90deg,${hex(it.board)} 40%,${hex(it.stripe)} 40% 60%,${hex(it.board)} 60%)`);
+picker($('tBoards'),BOARDS,it=>looks.board=it,it=>`center/cover url(${boardCanvas(it).toDataURL()})`);
+$('tBoards').classList.add('boards');
 renderLauncher();
 /* end card -> back to the launcher to change looks; the demo takes over behind it */
 $('menu').addEventListener('click',()=>{el.card.hidden=true;G.demo=true;resetRun(true);titleEl.hidden=false;document.body.classList.add('titling');renderLauncher();});
@@ -700,6 +713,7 @@ function step(dt){
     player.rider.scale.y=1-0.3*Math.max(grab,tuckA*0.7);
     player.upper.rotation.z=-0.2-0.9*grab-0.5*tuckA;
     player.armF.rotation.z=lerp(-1.3*Math.sin(Math.PI*k),-1.6,grab);player.armB.rotation.z=1.1*Math.sin(Math.PI*k)*(1-grab);
+    player.foreF.rotation.z=lerp(0.2+0.5*Math.sin(T*9),1.2,grab);player.foreB.rotation.z=-0.2-0.5*Math.sin(T*9+1);
     player.upper.rotation.y=Math.sin(Math.PI*k)*0.5*(1-grab);
     if(k>=1){
       /* landing: a trick caught mid-rotation is a crash; one that has barely started is just dropped */
@@ -732,11 +746,14 @@ function step(dt){
   pl.prone+=((G.phase==='paddle'?1:0)-pl.prone)*(1-Math.exp(-dt*(G.phase==='paddle'?6:12)));
   {const pr=pl.prone;player.rider.rotation.z=-1.42*pr;player.rider.position.set(-0.62*pr,0.02*pr,0);
    if(pr>0.05){const sw=T*5.5;player.armF.rotation.z=lerp(player.armF.rotation.z,Math.sin(sw)*1.3-0.4,pr);player.armB.rotation.z=lerp(player.armB.rotation.z,Math.sin(sw+Math.PI)*1.3+0.4,pr);
+     player.foreF.rotation.z=lerp(player.foreF.rotation.z,0.7*Math.max(0,Math.cos(sw)),pr);player.foreB.rotation.z=lerp(player.foreB.rotation.z,-0.7*Math.max(0,-Math.cos(sw)),pr);
      player.upper.rotation.z=lerp(player.upper.rotation.z,0.25,pr);player.head.rotation.z=0.9*pr;}else player.head.rotation.z=0;}
   /* ride-out celebration: stand tall, arms up */
   if(G.phase==='shore'&&!(pl.wipe>0)&&!pl.air){const c=sstep(0.3,1.2,G.shoreT),k=1-Math.exp(-dt*5);
     player.armF.rotation.z+=(lerp(player.armF.rotation.z,2.3+Math.sin(T*4)*0.15,c)-player.armF.rotation.z)*k;
     player.armB.rotation.z+=(lerp(player.armB.rotation.z,-2.3-Math.sin(T*4+1)*0.15,c)-player.armB.rotation.z)*k;
+    player.foreF.rotation.z+=(lerp(player.foreF.rotation.z,0.5+0.5*Math.sin(T*8),c)-player.foreF.rotation.z)*k;
+    player.foreB.rotation.z+=(lerp(player.foreB.rotation.z,-0.5-0.5*Math.sin(T*8+1),c)-player.foreB.rotation.z)*k;
     player.upper.rotation.z+=(lerp(player.upper.rotation.z,0.05,c)-player.upper.rotation.z)*k;
     player.rider.scale.y=lerp(player.rider.scale.y,1.04,c);}
   pl.pos.set(x,y,z);
@@ -745,14 +762,19 @@ function step(dt){
   function animateBody(dt,tk){
     const k=1-Math.exp(-dt*7),u=player.upper,aF=player.armF,aB=player.armB;
     const twist=clamp(-pl.vf*0.85,-0.95,0.95)+Math.sin(T*2.1)*0.1;
-    const bend=tk?-0.75:-0.22-0.25*Math.min(1,Math.abs(pl.vf));
+    const bend=tk?-0.6:-0.15*Math.min(1,Math.abs(pl.vf));
     u.rotation.y+=(twist-u.rotation.y)*k;
     u.rotation.z+=(bend-u.rotation.z)*k;
     u.rotation.x+=(pl.lean*0.6-u.rotation.x)*k;
-    aF.rotation.z+=((tk?-0.9:0.5*pl.vf+Math.sin(T*3.1)*0.15)-aF.rotation.z)*k;
-    aF.rotation.x+=((tk?0.6:-0.3*pl.vf)-aF.rotation.x)*k;
-    aB.rotation.z+=((tk?0.9:-0.7*pl.vf+Math.sin(T*2.7+1)*0.18)-aB.rotation.z)*k;
-    aB.rotation.x+=((tk?-0.5:0.4*pl.vf)-aB.rotation.x)*k;
+    /* arms: always balancing (slow sway), front arm leads into each turn, back arm counters; elbows flex with it */
+    const sw=Math.sin(T*2.3),sw2=Math.sin(T*2.3+2.2),vf=clamp(pl.vf,-1.2,1.2);
+    aF.rotation.z+=((tk?-0.9:0.85*vf+0.22*sw)-aF.rotation.z)*k;
+    aF.rotation.x+=((tk?0.6:-0.35*vf+0.1*sw2)-aF.rotation.x)*k;
+    aB.rotation.z+=((tk?0.9:-0.9*vf+0.24*sw2)-aB.rotation.z)*k;
+    aB.rotation.x+=((tk?-0.5:0.45*vf-0.1*sw)-aB.rotation.x)*k;
+    const fF=player.foreF,fB=player.foreB;
+    fF.rotation.z+=((tk?1.1:0.15+0.15*Math.sin(T*2.3+0.7)+0.45*Math.max(0,vf))-fF.rotation.z)*k;
+    fB.rotation.z+=((tk?-1.1:-0.2-0.15*Math.sin(T*2.3+2.9)-0.45*Math.max(0,-vf))-fB.rotation.z)*k;
     player.head.rotation.y+=(-u.rotation.y*0.7-player.head.rotation.y)*k;
   }
   function wipeout(msg){

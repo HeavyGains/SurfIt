@@ -77,8 +77,9 @@
     <canvas class="preview" id="tPreview" aria-hidden="true"></canvas>
     <div class="tbest" id="tBest" hidden>Best <b id="tBestScore">0</b> · ★ <b id="tStars">0</b></div>
     <div class="pick">
-      <div class="prow"><span class="plabel">Surfer</span><span class="pname" id="tSurferName"></span></div>
-      <div class="swatches" id="tSurfers" role="group" aria-label="Surfer"></div>
+      <!-- surfer looks hidden while the modelled surfer has one baked texture -->
+      <div class="prow" hidden><span class="plabel">Surfer</span><span class="pname" id="tSurferName"></span></div>
+      <div class="swatches" id="tSurfers" role="group" aria-label="Surfer" hidden></div>
       <div class="prow"><span class="plabel">Board</span><span class="pname" id="tBoardName"></span></div>
       <div class="swatches" id="tBoards" role="group" aria-label="Board"></div>
     </div>
