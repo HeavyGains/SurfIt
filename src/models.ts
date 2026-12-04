@@ -162,14 +162,13 @@ export function makeBoat(){
 /* Swap a surfer's built-from-shapes body for a modelled figure (Jason's Tripo surfer, src/assets/surfer.glb).
    The figure has no rig, so it rides inside the rider group: crouch, lean, paddling and wipeouts still move
    it as a whole, but arms don't animate on their own until a rigged version arrives.
-   Model units: feet centre at x -0.365, z 0.01; soles at y 0.012; figure 0.261 tall; nose +x, chest +z. */
+   Model units: feet centre at x -0.07, z 0; soles at y 0.035; figure 0.642 tall; nose +x, chest +z. */
 export function useModelFigure(sur, scene: THREE.Object3D){
   sur.rider.traverse(o=>{if((o as THREE.Mesh).isMesh)o.visible=false;});
-  const fig=scene.clone(true);const s=1.72/0.261;
+  const fig=scene.clone(true);const s=1.72/0.642;
   fig.traverse(o=>{const m=o as THREE.Mesh;if(!m.isMesh)return;const src=m.material as THREE.MeshStandardMaterial;
     const map=src.map;if(map)map.encoding=THREE.LinearEncoding;
-    m.material=mat(0xffffff,{map,flatShading:false,shininess:8});});
-  fig.scale.setScalar(s);fig.position.set(0.365*s,0.085-0.012*s,-0.01*s);
+    m.material=mat(0xffffff,{map,flatShading:false,shininess:8,side:THREE.DoubleSide});});
+  fig.scale.setScalar(s);fig.position.set(0.07*s,0.085-0.035*s,0);
   sur.rider.add(fig);sur.fig=fig;
 }
-
