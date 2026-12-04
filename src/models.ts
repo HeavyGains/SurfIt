@@ -40,7 +40,6 @@ export function makeSurfer(o){
   const sm=mat(o.stripe);
   [[-0.98,0,0.3],[-0.8,0.17,0.22],[-0.8,-0.17,0.22]].forEach(([fx,fz,fh])=>{
     const fin=new THREE.Mesh(new THREE.ConeGeometry(0.11,fh,3),sm);fin.position.set(fx,-0.005-fh/2,fz);fin.rotation.set(Math.PI,0,-0.3);fin.scale.z=0.45;spin.add(fin);});
-  spin.add(limb(v3(-0.44,0.1,-0.06),v3(-1.02,0.05,-0.06),0.016,mat(0x2a2233)));
   const skin=mat(o.skin),top=mat(o.top),bot=mat(o.bottom);
   /* skeleton from Jason's ChatGPT pose reference (joint table in meters: origin board deck centre, x to the nose,
      y up, z toward the chest side), lifted 0.04 to sit on the deck. Regular stance, front = left side.
@@ -162,13 +161,19 @@ export function makeBoat(){
 /* Swap a surfer's built-from-shapes body for a modelled figure (Jason's Tripo surfer, src/assets/surfer.glb).
    The figure has no rig, so it rides inside the rider group: crouch, lean, paddling and wipeouts still move
    it as a whole, but arms don't animate on their own until a rigged version arrives.
-   Model units: feet centre at x -0.07, z 0; soles at y 0.035; figure 0.642 tall; nose +x, chest +z. */
+   Model units: back foot (-0.315, z 0.030), front foot (0.194, z -0.089), soles at y 0.035, figure 0.642 tall;
+   nose +x, chest +z. Sized to Tripo's own board ratio (board about 1.56x his height) and turned so both feet
+   sit on the stringer. */
 export function useModelFigure(sur, scene: THREE.Object3D){
   sur.rider.traverse(o=>{if((o as THREE.Mesh).isMesh)o.visible=false;});
-  const fig=scene.clone(true);const s=1.72/0.642;
+  const fig=scene.clone(true);const s=1.5/0.642;
   fig.traverse(o=>{const m=o as THREE.Mesh;if(!m.isMesh)return;const src=m.material as THREE.MeshStandardMaterial;
     const map=src.map;if(map)map.encoding=THREE.LinearEncoding;
     m.material=mat(0xffffff,{map,flatShading:false,shininess:8,side:THREE.DoubleSide});});
-  fig.scale.setScalar(s);fig.position.set(0.07*s,0.085-0.035*s,0);
-  sur.rider.add(fig);sur.fig=fig;
+  const midX=(-0.315+0.194)/2,midZ=(0.030-0.089)/2;
+  fig.scale.setScalar(s);fig.position.set(-midX*s,-0.035*s,-midZ*s);
+  const pivot=new THREE.Group();pivot.add(fig);
+  pivot.rotation.y=-Math.atan2(0.089+0.030,0.194+0.315);
+  pivot.position.set(-0.08,0.085,0);
+  sur.rider.add(pivot);sur.fig=pivot;
 }
