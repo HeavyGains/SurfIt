@@ -754,6 +754,11 @@ function step(dt){
     z=P.w*(1-pl.f);y=hgt(x,z,P);
     if(pl.kickK>0.002){z=lerp(z,-3.4,pl.kickK);y=hgt(x,z,P)+1.1*Math.sin(Math.PI*pl.kickK);}
     surfaceFrame(x,z,P,V,-P.w*pl.vf*0.9,player.root,pl.fwd,pl.up,pl.side);
+    /* the board rides on its inside rail, not flat on the face: tilt its up toward the sky so the surfer
+       stands up out of the wave and faces the camera. Trimming sits most level; hard carves roll back toward the face. */
+    {const lvl=0.72-0.3*Math.min(1,Math.abs(pl.vf));
+     pl.up.lerp(UP,lvl).normalize();pl.side.crossVectors(pl.fwd,pl.up).normalize();pl.up.crossVectors(pl.side,pl.fwd);
+     _m.makeBasis(pl.fwd,pl.up,pl.side);player.root.quaternion.setFromRotationMatrix(_m);}
     pl.lean+=(clamp(-pl.vf*0.45,-0.55,0.55)-pl.lean)*(1-Math.exp(-dt*6));
     _q.setFromAxisAngle(pl.fwd,pl.lean);player.root.quaternion.premultiply(_q);
     if(pl.landT>0){pl.landT-=dt;const tq=_q2.copy(player.root.quaternion);player.root.quaternion.copy(pl.qAir).slerp(tq,1-Math.max(0,pl.landT)/0.3);}
