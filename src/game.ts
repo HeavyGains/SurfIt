@@ -565,7 +565,11 @@ function renderLauncher(){
 }
 /* modelled surfer: load once, then swap it onto the player and the launcher preview */
 {const ld=new GLTFLoader();
- Promise.all([surferUrl,surfClipUrl].map(u=>ld.loadAsync(u))).then(([g,a])=>{for(const s of [player,pv] as any[]){
+ /* load embedded textures through <img>, not fetch(), which the phone preview's security policy refuses for blob: URLs */
+ ld.register((parser:any)=>{parser.textureLoader=new THREE.TextureLoader(parser.options.manager);return {name:'imgTextures'} as any;});
+ /* an inlined data: URL is decoded here rather than fetched, because some hosts (the phone preview) block fetching it */
+ const get=(u:string)=>u.startsWith('data:')?Promise.resolve(Uint8Array.from(atob(u.slice(u.indexOf(',')+1)),c=>c.charCodeAt(0)).buffer).then(b=>ld.parseAsync(b,'')):ld.loadAsync(u);
+ Promise.all([surferUrl,surfClipUrl].map(get)).then(([g,a])=>{for(const s of [player,pv] as any[]){
    s.rider.traverse(o=>{if((o as THREE.Mesh).isMesh)o.visible=false;});
    s.rig=useClip(makeRig(g.scene),a.animations[0]);s.rider.add(s.rig.fig);s.tuckW=0;}}).catch(e=>console.warn('surfer model',e));}
 picker($('tSurfers'),SURFERS,it=>looks.surfer=it,it=>`linear-gradient(135deg,${hex(it.top)} 55%,${hex(it.skin)} 55% 75%,${hex(it.hair)} 75%)`);
