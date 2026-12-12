@@ -6,9 +6,10 @@ import { pickGoals, checkGoals, finishGoals } from './goals';
 import { recordRun, loadProgress } from './progress';
 import { SURFERS, loadLooks, saveLooks } from './looks';
 import { BOARDS, boardCanvas, boardTexture } from './boards';
-import { useModelFigure } from './models';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import surferUrl from './assets/surfer.glb?url';
+import surferUrl from './assets/surfer-male.glb?url';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { makeRig, poseRig } from './rig';
 import { mat, makeSurfer, makeSeal, makeTurtle, makeBuoy, makeFin, makeBoat } from './models';
 
 export function startGame(): void {
@@ -542,6 +543,7 @@ function drawPreview(now:number){
   pv.armF.rotation.z=0.12*a+0.15*c;pv.armB.rotation.z=0.12*b-0.12*c;pv.armF.rotation.x=0.1*b;pv.armB.rotation.x=-0.1*a;
   pv.foreF.rotation.z=0.15+0.15*Math.sin(t*2.3+0.7);pv.foreB.rotation.z=-0.2-0.15*Math.sin(t*2.3+2.9);
   pv.upper.rotation.y=0.12*c;pv.rider.scale.y=0.94+0.04*Math.sin(t*2.3+1);
+  if((pv as any).rig)poseRig((pv as any).rig,pv.joints);
   pvR.render(pvScene,pvCam);
 }
 function applyLooks(){for(const m of [player.mats,pv.mats]){
@@ -561,7 +563,9 @@ function renderLauncher(){
     [...$(id).children].forEach((b,i)=>b.setAttribute('aria-pressed',String(list[i].id===cur))));
 }
 /* modelled surfer: load once, then swap it onto the player and the launcher preview */
-new GLTFLoader().load(surferUrl,g=>{useModelFigure(player,g.scene);useModelFigure(pv,g.scene);},undefined,e=>console.warn('surfer model',e));
+{const ld=new GLTFLoader();ld.setMeshoptDecoder(MeshoptDecoder);
+ ld.load(surferUrl,g=>{for(const s of [player,pv] as any[]){s.rider.traverse(o=>{if((o as THREE.Mesh).isMesh)o.visible=false;});
+   s.rig=makeRig(g.scene);s.rider.add(s.rig.fig);poseRig(s.rig,s.joints);}},undefined,e=>console.warn('surfer model',e));}
 picker($('tSurfers'),SURFERS,it=>looks.surfer=it,it=>`linear-gradient(135deg,${hex(it.top)} 55%,${hex(it.skin)} 55% 75%,${hex(it.hair)} 75%)`);
 picker($('tBoards'),BOARDS,it=>looks.board=it,it=>`center/cover url(${boardCanvas(it).toDataURL()})`);
 $('tBoards').classList.add('boards');
@@ -944,6 +948,7 @@ function frame(now){
   const rdt=Math.min(0.05,(now-last)/1000);last=now;RDT=rdt;
   let ts=1;if(G.stopT>0){G.stopT-=rdt;ts=0.04;}else if(G.slowT>0){G.slowT-=rdt;ts=0.28+0.72*sstep(0.35,0,G.slowT);}
   step(rdt*ts);updateWave();
+  if((player as any).rig)poseRig((player as any).rig,player.joints);
   renderer.render(scene,camera);
   if(titling())drawPreview(now);
   requestAnimationFrame(frame);
