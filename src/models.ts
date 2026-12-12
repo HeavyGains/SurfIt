@@ -88,7 +88,8 @@ export function makeSurfer(o){
     const fore=new THREE.Group();fore.position.copy(e);g.add(fore);
     fore.add(limb(v3(0,0,0),h,0.05,skin));
     const hand=new THREE.Mesh(new THREE.IcosahedronGeometry(0.06,0),skin);hand.position.copy(h).multiplyScalar(1.08);fore.add(hand);
-    g.userData.fore=fore;upper.add(g);return g;};
+    const w=new THREE.Object3D();w.position.copy(h);fore.add(w);
+    g.userData.fore=fore;g.userData.wrist=w;upper.add(g);return g;};
   const armF=mkArm(sF,eF,wF),armB=mkArm(sB,eB,wB);
   const head=new THREE.Group();head.position.copy(L(headC));upper.add(head);
   head.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.14,0),skin));
@@ -104,7 +105,14 @@ export function makeSurfer(o){
   /* materials, so the title screen can recolor the player's surfer and board in place */
   const mats={board:boardM,stripe:sm,skin,top,bottom:bot,hair:hairM};
   const foreF=armF.userData.fore as THREE.Group,foreB=armB.userData.fore as THREE.Group;
-  return {root,spin,rider,upper,armF,armB,foreF,foreB,head,mats};
+  /* joint markers that pose the rigged model (see rig.ts) */
+  const mk=(parent:THREE.Object3D,p:THREE.Vector3)=>{const o=new THREE.Object3D();o.position.copy(p);parent.add(o);return o;};
+  const toe=(a:THREE.Vector3,ang:number)=>a.clone().add(v3(Math.sin(ang)*0.2,0,Math.cos(ang)*0.2));
+  const faceM=mk(face,v3(0.3,0,0));
+  const joints={aF:mk(rider,aF),kF:mk(rider,kF),hF:mk(rider,hF),aB:mk(rider,aB),kB:mk(rider,kB),hB:mk(rider,hB),
+    toeF:mk(rider,toe(aF,0.35)),toeB:mk(rider,toe(aB,-0.12)),pelvis:upper,neck:mk(upper,L(neck)),head:head,face:faceM,
+    sF:armF,eF:foreF,wF:armF.userData.wrist,sB:armB,eB:foreB,wB:armB.userData.wrist};
+  return {root,spin,rider,upper,armF,armB,foreF,foreB,head,mats,joints};
 }
 export function makeSeal(){
   const g=new THREE.Group();const m=mat(0x3a3f4c),m2=mat(0x52586a);
@@ -158,22 +166,3 @@ export function makeBoat(){
   return g;
 }
 
-/* Swap a surfer's built-from-shapes body for a modelled figure (Jason's Tripo surfer, src/assets/surfer.glb).
-   The figure has no rig, so it rides inside the rider group: crouch, lean, paddling and wipeouts still move
-   it as a whole, but arms don't animate on their own until a rigged version arrives.
-   Model units: back foot (-0.315, z 0.030), front foot (0.194, z -0.089), soles at y 0.035, figure 0.642 tall;
-   nose +x, chest +z. Sized to Tripo's own board ratio (board about 1.56x his height) and turned so both feet
-   sit on the stringer. */
-export function useModelFigure(sur, scene: THREE.Object3D){
-  sur.rider.traverse(o=>{if((o as THREE.Mesh).isMesh)o.visible=false;});
-  const fig=scene.clone(true);const s=1.5/0.642;
-  fig.traverse(o=>{const m=o as THREE.Mesh;if(!m.isMesh)return;const src=m.material as THREE.MeshStandardMaterial;
-    const map=src.map;if(map)map.encoding=THREE.LinearEncoding;
-    m.material=mat(0xffffff,{map,flatShading:false,shininess:8,side:THREE.DoubleSide});});
-  const midX=(-0.315+0.194)/2,midZ=(0.030-0.089)/2;
-  fig.scale.setScalar(s);fig.position.set(-midX*s,-0.035*s,-midZ*s);
-  const pivot=new THREE.Group();pivot.add(fig);
-  pivot.rotation.y=-Math.atan2(0.089+0.030,0.194+0.315);
-  pivot.position.set(-0.08,0.085,0);
-  sur.rider.add(pivot);sur.fig=pivot;
-}
