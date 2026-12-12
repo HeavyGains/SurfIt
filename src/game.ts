@@ -7,9 +7,13 @@ import { recordRun, loadProgress } from './progress';
 import { SURFERS, loadLooks, saveLooks } from './looks';
 import { BOARDS, boardCanvas, boardTexture } from './boards';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import surferUrl from './assets/surfer-male.glb?url';
+import maleUrl from './assets/surfer-male.glb?url';
+import femaleUrl from './assets/surfer-female.glb?url';
+import faceMale from './assets/face-male.png?inline';
+import faceFemale from './assets/face-female.png?inline';
 import { makeRig, useClip, animateClip } from './rig';
 import surfClipUrl from './assets/anim-surf.glb?url';
+import surfClipFUrl from './assets/anim-surf-female.glb?url';
 import { mat, makeSurfer, makeSeal, makeTurtle, makeBuoy, makeFin, makeBoat } from './models';
 
 export function startGame(): void {
@@ -569,10 +573,15 @@ function renderLauncher(){
  ld.register((parser:any)=>{parser.textureLoader=new THREE.TextureLoader(parser.options.manager);return {name:'imgTextures'} as any;});
  /* an inlined data: URL is decoded here rather than fetched, because some hosts (the phone preview) block fetching it */
  const get=(u:string)=>u.startsWith('data:')?Promise.resolve(Uint8Array.from(atob(u.slice(u.indexOf(',')+1)),c=>c.charCodeAt(0)).buffer).then(b=>ld.parseAsync(b,'')):ld.loadAsync(u);
- Promise.all([surferUrl,surfClipUrl].map(get)).then(([g,a])=>{for(const s of [player,pv] as any[]){
+ /* both surfers load; each surfer object carries both rigs and shows the one picked on the launcher */
+ Promise.all([maleUrl,surfClipUrl,femaleUrl,surfClipFUrl].map(get)).then(([m,ma,f,fa])=>{for(const s of [player,pv] as any[]){
    s.rider.traverse(o=>{if((o as THREE.Mesh).isMesh)o.visible=false;});
-   s.rig=useClip(makeRig(g.scene),a.animations[0]);s.rider.add(s.rig.fig);s.tuckW=0;}}).catch(e=>console.warn('surfer model',e));}
-picker($('tSurfers'),SURFERS,it=>looks.surfer=it,it=>`linear-gradient(135deg,${hex(it.top)} 55%,${hex(it.skin)} 55% 75%,${hex(it.hair)} 75%)`);
+   s.rigs={male:useClip(makeRig(m.scene,1.8),ma.animations[0]),female:useClip(makeRig(f.scene,1.72),fa.animations[0])};
+   for(const k in s.rigs)s.rider.add(s.rigs[k].fig);s.tuckW=0;}
+   showSurfer();}).catch(e=>console.warn('surfer model',e));}
+function showSurfer(){for(const s of [player,pv] as any[]){if(!s.rigs)continue;
+  for(const k in s.rigs)s.rigs[k].fig.visible=k===looks.surfer.id;s.rig=s.rigs[looks.surfer.id];}}
+picker($('tSurfers'),SURFERS,it=>{looks.surfer=it;showSurfer();},it=>`center/cover url(${it.id==='female'?faceFemale:faceMale})`);
 picker($('tBoards'),BOARDS,it=>looks.board=it,it=>`center/cover url(${boardCanvas(it).toDataURL()})`);
 $('tBoards').classList.add('boards');
 renderLauncher();
