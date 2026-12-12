@@ -8,7 +8,6 @@ import { SURFERS, loadLooks, saveLooks } from './looks';
 import { BOARDS, boardCanvas, boardTexture } from './boards';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import surferUrl from './assets/surfer-male.glb?url';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { makeRig, useClip, animateClip } from './rig';
 import surfClipUrl from './assets/anim-surf.glb?url';
 import { mat, makeSurfer, makeSeal, makeTurtle, makeBuoy, makeFin, makeBoat } from './models';
@@ -565,7 +564,7 @@ function renderLauncher(){
     [...$(id).children].forEach((b,i)=>b.setAttribute('aria-pressed',String(list[i].id===cur))));
 }
 /* modelled surfer: load once, then swap it onto the player and the launcher preview */
-{const ld=new GLTFLoader();ld.setMeshoptDecoder(MeshoptDecoder);
+{const ld=new GLTFLoader();
  Promise.all([surferUrl,surfClipUrl].map(u=>ld.loadAsync(u))).then(([g,a])=>{for(const s of [player,pv] as any[]){
    s.rider.traverse(o=>{if((o as THREE.Mesh).isMesh)o.visible=false;});
    s.rig=useClip(makeRig(g.scene),a.animations[0]);s.rider.add(s.rig.fig);s.tuckW=0;}}).catch(e=>console.warn('surfer model',e));}
