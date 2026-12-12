@@ -9,7 +9,8 @@ import { BOARDS, boardCanvas, boardTexture } from './boards';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import surferUrl from './assets/surfer-male.glb?url';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { makeRig, poseRig } from './rig';
+import { makeRig, useClip, animateClip } from './rig';
+import surfClipUrl from './assets/anim-surf.glb?url';
 import { mat, makeSurfer, makeSeal, makeTurtle, makeBuoy, makeFin, makeBoat } from './models';
 
 export function startGame(): void {
@@ -534,6 +535,7 @@ const pvSun=new THREE.DirectionalLight(0xffb27a,0.7);pvSun.position.set(-3,4,3);
 const pvFill=new THREE.DirectionalLight(0xffe6d8,0.45);pvFill.position.set(3,2,4);pvScene.add(pvFill);
 const pv=makeSurfer(lookOpts());pv.upper.rotation.z=0;pv.upper.rotation.y=0;pv.root.position.y=-0.75;pvScene.add(pv.root);
 pvCam.position.set(0,2.5,4.1);pvCam.lookAt(0,0.05,0);
+let pvLast=0;
 function drawPreview(now:number){
   const w=pvCanvas.clientWidth,h=pvCanvas.clientHeight;if(!w||!h)return;
   if(pvCanvas.width!==Math.round(w*pvR.getPixelRatio())){pvR.setSize(w,h,false);pvCam.aspect=w/h;pvCam.updateProjectionMatrix();}
@@ -543,7 +545,7 @@ function drawPreview(now:number){
   pv.armF.rotation.z=0.12*a+0.15*c;pv.armB.rotation.z=0.12*b-0.12*c;pv.armF.rotation.x=0.1*b;pv.armB.rotation.x=-0.1*a;
   pv.foreF.rotation.z=0.15+0.15*Math.sin(t*2.3+0.7);pv.foreB.rotation.z=-0.2-0.15*Math.sin(t*2.3+2.9);
   pv.upper.rotation.y=0.12*c;pv.rider.scale.y=0.94+0.04*Math.sin(t*2.3+1);
-  if((pv as any).rig)poseRig((pv as any).rig,pv.joints);
+  if((pv as any).rig){const d=pvLast?Math.min(0.05,(now-pvLast)/1000):0;animateClip((pv as any).rig,d,pv,0);}pvLast=now;
   pvR.render(pvScene,pvCam);
 }
 function applyLooks(){for(const m of [player.mats,pv.mats]){
@@ -564,8 +566,9 @@ function renderLauncher(){
 }
 /* modelled surfer: load once, then swap it onto the player and the launcher preview */
 {const ld=new GLTFLoader();ld.setMeshoptDecoder(MeshoptDecoder);
- ld.load(surferUrl,g=>{for(const s of [player,pv] as any[]){s.rider.traverse(o=>{if((o as THREE.Mesh).isMesh)o.visible=false;});
-   s.rig=makeRig(g.scene);s.rider.add(s.rig.fig);poseRig(s.rig,s.joints);}},undefined,e=>console.warn('surfer model',e));}
+ Promise.all([surferUrl,surfClipUrl].map(u=>ld.loadAsync(u))).then(([g,a])=>{for(const s of [player,pv] as any[]){
+   s.rider.traverse(o=>{if((o as THREE.Mesh).isMesh)o.visible=false;});
+   s.rig=useClip(makeRig(g.scene),a.animations[0]);s.rider.add(s.rig.fig);s.tuckW=0;}}).catch(e=>console.warn('surfer model',e));}
 picker($('tSurfers'),SURFERS,it=>looks.surfer=it,it=>`linear-gradient(135deg,${hex(it.top)} 55%,${hex(it.skin)} 55% 75%,${hex(it.hair)} 75%)`);
 picker($('tBoards'),BOARDS,it=>looks.board=it,it=>`center/cover url(${boardCanvas(it).toDataURL()})`);
 $('tBoards').classList.add('boards');
@@ -780,6 +783,7 @@ function step(dt){
     fF.rotation.z+=((tk?1.1:0.15+0.15*Math.sin(T*2.3+0.7)+0.45*Math.max(0,vf))-fF.rotation.z)*k;
     fB.rotation.z+=((tk?-1.1:-0.2-0.15*Math.sin(T*2.3+2.9)-0.45*Math.max(0,-vf))-fB.rotation.z)*k;
     player.head.rotation.y+=(-u.rotation.y*0.7-player.head.rotation.y)*k;
+    const P=player as any;if(P.rig){P.tuckW+=((tk?1:0)-P.tuckW)*k;animateClip(P.rig,dt,P,P.tuckW);}
   }
   function wipeout(msg){
     if(pl.wipe>0)return;pl.wipe=1.6;pl.kick=false;stopBalance();pl.barrelT=0;pl.air=false;G.combo=0;G.comboT=0;G.shake=0.7;
@@ -948,7 +952,6 @@ function frame(now){
   const rdt=Math.min(0.05,(now-last)/1000);last=now;RDT=rdt;
   let ts=1;if(G.stopT>0){G.stopT-=rdt;ts=0.04;}else if(G.slowT>0){G.slowT-=rdt;ts=0.28+0.72*sstep(0.35,0,G.slowT);}
   step(rdt*ts);updateWave();
-  if((player as any).rig)poseRig((player as any).rig,player.joints);
   renderer.render(scene,camera);
   if(titling())drawPreview(now);
   requestAnimationFrame(frame);

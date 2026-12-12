@@ -91,3 +91,39 @@ export function poseRig(r:Rig,t:Targets){
   fig.position.add(par.worldToLocal(P.pelvis.clone()).sub(par.worldToLocal(hips)));
   fig.updateMatrixWorld(true);
 }
+
+/* ---- Tripo "surf" motion clip as the base pose ----
+   The clip plays on the bones. On top of it the code adds the steering (torso twist and bend, arms leading
+   turns, copied from the shape-built surfer's upper body and arms), and when tucking it blends toward the
+   joint-target crouch above. Clip space: feet along x with the left (front) foot toward +x, chest toward +z,
+   the same as the board. */
+export type ClipRig=Rig&{mixer:THREE.AnimationMixer,base:THREE.Vector3,saved:Map<THREE.Bone,THREE.Quaternion>};
+
+export function useClip(r:Rig,clip:THREE.AnimationClip):ClipRig{
+  const c=r as ClipRig;
+  c.fig.position.set(-0.12,0.03,-0.12);c.base=c.fig.position.clone();
+  c.mixer=new THREE.AnimationMixer(c.fig);c.mixer.clipAction(clip).play();
+  c.saved=new Map();for(const n in c.rest)c.saved.set(c.rest[n].bone,Q());
+  c.saved.set(c.bones.Spine,Q());
+  return c;
+}
+/* turn a bone by a rotation given in the frame of `frame` (e.g. the rider) */
+function turnIn(bone:THREE.Bone,frame:THREE.Object3D,q:THREE.Quaternion){
+  const fq=frame.getWorldQuaternion(Q());const dq=fq.clone().multiply(q).multiply(fq.clone().invert());
+  const wq=bone.getWorldQuaternion(Q());const pq=bone.parent!.getWorldQuaternion(Q()).invert();
+  bone.quaternion.copy(pq.multiply(dq.multiply(wq)));bone.updateMatrixWorld(true);
+}
+const _id=new THREE.Quaternion();
+export function animateClip(c:ClipRig,dt:number,s:any,tuck:number){
+  c.mixer.update(dt);c.fig.position.copy(c.base);c.fig.updateMatrixWorld(true);
+  if(tuck>0.01){
+    for(const [b,q] of c.saved)q.copy(b.quaternion);
+    poseRig(c,s.joints);
+    for(const [b,q] of c.saved)b.quaternion.slerpQuaternions(q,b.quaternion.clone(),tuck);
+    c.fig.position.lerpVectors(c.base,c.fig.position.clone(),tuck);c.fig.updateMatrixWorld(true);
+  }
+  const k=1-tuck;if(k<0.01)return;
+  turnIn(c.bones.Spine,s.rider,_q.copy(_id).slerp(s.upper.quaternion,k));
+  turnIn(c.bones.LeftArm,s.rider,_q.copy(_id).slerp(s.armF.quaternion,0.5*k));
+  turnIn(c.bones.RightArm,s.rider,_q.copy(_id).slerp(s.armB.quaternion,0.5*k));
+}
