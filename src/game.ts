@@ -152,6 +152,7 @@ function applySpot(sp:Spot){spot=sp;
   for(const key in sp.water)(COL as any)[key].setHex((sp.water as any)[key]);
   for(const h of spotHooks)h(sp);
   document.querySelectorAll('.spotName').forEach(e=>e.textContent=sp.name);
+  SFX.music(sp.id);
 }
 const rowP=[];for(let i=0;i<NX;i++)rowP.push(mkP());
 const _lv=new THREE.Vector3();

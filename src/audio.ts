@@ -13,6 +13,7 @@ export const SFX=(()=>{
     roarF=ctx.createBiquadFilter();roarF.type='lowpass';roarF.frequency.value=500;
     roarG=ctx.createGain();roarG.gain.value=0;
     src.connect(roarF);roarF.connect(roarG);roarG.connect(master);src.start();
+    music(want);
   }
   function env(g,t,peak,att,dur){g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(peak,t+att);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);}
   function noise(dur:number,f0:number,f1:number,q:number,peak:number,type?:BiquadFilterType,useBrown?:boolean){
@@ -25,6 +26,55 @@ export const SFX=(()=>{
     o.frequency.setValueAtTime(fr,t);if(fr1)o.frequency.exponentialRampToValueAtTime(fr1,t+dur);
     const g=ctx.createGain();env(g,t,peak,0.012,dur);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+0.05);
   }
+  /* ---- background music: an original laid-back surf groove, generated live ----
+     A 16-step sequencer (look-ahead scheduling) plays drums, bass, offbeat guitar-ish chords and a sparse
+     pentatonic lead over a 4-chord loop. Each surf spot has its own tempo, key and feel. */
+  type Style={bpm:number,root:number,prog:number[][],snare:boolean,pad:boolean,lead:number};
+  const STYLES:Record<string,Style>={
+    sunset:{bpm:94,root:50,prog:[[0,4,7],[9,12,16],[5,9,12],[7,11,14]],snare:true,pad:false,lead:0.35},     /* D  Bm  G  A */
+    lagoon:{bpm:112,root:52,prog:[[0,4,7],[5,9,12],[7,11,14],[9,12,16]],snare:true,pad:false,lead:0.45},    /* E  A  B  C#m */
+    moon:{bpm:78,root:45,prog:[[0,3,7],[8,12,15],[3,7,10],[10,14,17]],snare:false,pad:true,lead:0.3},       /* Am F  C  G */
+  };
+  let mBus:GainNode|null=null,mF:BiquadFilterNode|null=null,style=STYLES.sunset,step=0,nextT=0,timer:any=0,want='sunset';
+  const hz=(m:number)=>440*Math.pow(2,(m-69)/12);
+  function mNote(fr:number,t:number,dur:number,peak:number,type:OscillatorType,cut:number,det=0){
+    const o=ctx!.createOscillator();o.type=type;o.frequency.value=fr;o.detune.value=det;
+    const f=ctx!.createBiquadFilter();f.type='lowpass';f.frequency.value=cut;
+    const g=ctx!.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(peak,t+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    o.connect(f);f.connect(g);g.connect(mBus!);o.start(t);o.stop(t+dur+0.05);}
+  function mNoise(t:number,dur:number,fr:number,type:BiquadFilterType,peak:number){
+    const sN=ctx!.createBufferSource();sN.buffer=white;const f=ctx!.createBiquadFilter();f.type=type;f.frequency.value=fr;
+    const g=ctx!.createGain();g.gain.setValueAtTime(peak,t);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    sN.connect(f);f.connect(g);g.connect(mBus!);sN.start(t,Math.random()*1.5);sN.stop(t+dur+0.02);}
+  function kick(t:number){const o=ctx!.createOscillator();o.frequency.setValueAtTime(125,t);o.frequency.exponentialRampToValueAtTime(42,t+0.18);
+    const g=ctx!.createGain();g.gain.setValueAtTime(0.9,t);g.gain.exponentialRampToValueAtTime(0.0001,t+0.3);o.connect(g);g.connect(mBus!);o.start(t);o.stop(t+0.32);}
+  function playStep(st:number,t:number){
+    const S=style,bar=Math.floor(st/16)%4,i=st%16,ch=S.prog[bar],sx=60/S.bpm/4;
+    /* drums */
+    if(i===0||i===10||(i===8&&!S.snare))kick(t);
+    if(S.snare&&(i===4||i===12)){mNoise(t,0.16,1900,'bandpass',0.5);mNote(190,t,0.08,0.18,'triangle',2000);}
+    if(!S.snare&&(i===4||i===12))mNoise(t,0.05,3200,'bandpass',0.18);                                   /* soft rim */
+    if(i%2===0)mNoise(t,i%4===2?0.07:0.035,8000,'highpass',i%4===2?0.12:0.07);
+    /* bass: root on the one, fifth and octave pick-ups */
+    const r=S.root-12+ch[0];
+    if(i===0)mNote(hz(r),t,sx*5,0.5,'triangle',700);
+    if(i===6)mNote(hz(r+7),t,sx*2,0.32,'triangle',700);
+    if(i===8)mNote(hz(r),t,sx*3,0.42,'triangle',700);
+    if(i===14)mNote(hz(r+12),t,sx*1.5,0.28,'triangle',700);
+    /* chords: offbeat "skank" stabs, or a long pad at night */
+    if(S.pad){if(i===0)for(const n of ch){mNote(hz(S.root+n),t,sx*15,0.07,'sawtooth',900,-7);mNote(hz(S.root+n),t,sx*15,0.07,'sawtooth',900,7);}}
+    else if(i===4||i===12||i===14&&bar%2===1)for(const n of ch)mNote(hz(S.root+12+n),t,sx*1.4,0.07,'sawtooth',2200,(n%2?6:-6));
+    /* lead: sparse notes from the major/minor pentatonic over the chord */
+    if(i%2===0&&Math.random()<S.lead*(i%4===0?1:0.5)){const pent=S.pad?[0,3,5,7,10]:[0,2,4,7,9];
+      const n=S.root+24+pent[Math.floor(Math.random()*5)]+(Math.random()<0.3?-12:0);mNote(hz(n),t,sx*(Math.random()<0.4?3:1.6),0.09,'triangle',3000);}
+  }
+  function tick(){if(!ctx||!mBus)return;const ahead=ctx.currentTime+0.15;
+    while(nextT<ahead){playStep(step,Math.max(nextT,ctx.currentTime));nextT+=60/style.bpm/4;step=(step+1)%64;}}
+  function music(id:string){want=id;if(!ctx)return;
+    if(!mBus){mBus=ctx.createGain();mBus.gain.value=0.0001;mF=ctx.createBiquadFilter();mF.type='lowpass';mF.frequency.value=12000;
+      mBus.connect(mF);mF.connect(master);nextT=ctx.currentTime+0.1;timer=setInterval(tick,40);}
+    const t=ctx.currentTime;mBus.gain.cancelScheduledValues(t);mBus.gain.setTargetAtTime(0.0001,t,0.15);
+    setTimeout(()=>{style=STYLES[want]||STYLES.sunset;step=0;nextT=ctx!.currentTime+0.05;mBus!.gain.setTargetAtTime(0.32,ctx!.currentTime,0.6);},450);}
   const chime=lv=>[0,4,7,12].forEach((st,i)=>tone(523.25*Math.pow(2,(st+Math.min(lv,7)*2)/12),0.32,0.12,'triangle',i*0.07));
   return{
     init,
@@ -32,7 +82,9 @@ export const SFX=(()=>{
     toggle(){on=!on;if(master)master.gain.value=on?0.8:0;return on;},
     update(h,barrel,size){if(!ctx)return;const t=ctx.currentTime;
       roarF.frequency.setTargetAtTime(barrel?230:320+h*650*size,t,0.25);
-      roarG.gain.setTargetAtTime(barrel?0.85:0.22+0.3*h*size,t,0.3);},
+      roarG.gain.setTargetAtTime(barrel?0.85:0.22+0.3*h*size,t,0.3);
+      if(mF)mF.frequency.setTargetAtTime(barrel?600:12000,t,0.3);},  /* music sounds muffled inside the tube */
+    music,
     whoosh(){noise(0.32,700,2800,1.4,0.32);},
     air(){noise(0.6,400,3200,0.9,0.3);},
     land(){tone(150,0.25,0.45,'sine',0,55);noise(0.45,2200,400,0.7,0.35);},
