@@ -141,15 +141,15 @@ export function makeSeal(){
     const fl=new THREE.Mesh(new THREE.BoxGeometry(0.4,0.05,0.2),m);fl.position.set(0.3,-0.08,k*0.38);fl.rotation.y=k*-0.6;g.add(fl);}
   return g;
 }
-/* Tripo sea turtle (set once it loads): stands upright in the file with the shell toward +x and the head up;
-   laid flat, shell up, head toward +x, and sunk so only the shell top and head clear the water */
+/* Tripo sea turtle (set once it loads): lies flat in the file, shell up, head toward +x, flippers spread;
+   head tipped up a touch and sunk so only the shell top, head and flipper tips clear the water */
 let turtleModel:THREE.Object3D|null=null;
 export function setTurtleModel(scene:THREE.Object3D){
   scene.traverse(o=>{const m=o as THREE.Mesh;if(!m.isMesh)return;const map=(m.material as THREE.MeshStandardMaterial).map;
     if(map)map.encoding=THREE.LinearEncoding;m.material=mat(0xffffff,{map,flatShading:false,shininess:30});});
-  const tilt=new THREE.Group();scene.rotation.z=Math.PI/2;tilt.add(scene);tilt.rotation.set(0,Math.PI,-0.12);tilt.scale.setScalar(1.55);
+  const tilt=new THREE.Group();tilt.add(scene);tilt.rotation.set(0,0,0.06);tilt.scale.setScalar(1.8);
   const fig=new THREE.Group();fig.add(tilt);fig.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(tilt);
-  tilt.position.set(-(b.min.x+b.max.x)/2,0.3-b.max.y,-(b.min.z+b.max.z)/2);
+  tilt.position.set(-(b.min.x+b.max.x)/2,0.26-b.max.y,-(b.min.z+b.max.z)/2);
   const ring=new THREE.Mesh(new THREE.RingGeometry(0.46,0.56,24),new THREE.MeshBasicMaterial({color:0xeafff8,transparent:true,opacity:0.3,depthWrite:false}));
   ring.rotation.x=-Math.PI/2;ring.scale.set(1.3,1.1,1);ring.position.y=0.1;fig.add(ring);
   turtleModel=fig;
