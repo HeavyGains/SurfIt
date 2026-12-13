@@ -219,3 +219,11 @@ body.titling .hud{opacity:0;pointer-events:none}
 .card button.spot i{width:18px;height:18px;border-radius:50%;flex:none}
 .card button.spot[aria-pressed="true"]{border-color:var(--sun);color:var(--sun);box-shadow:0 0 0 2px rgba(255,196,107,.35)}
 .card button.spot:active{transform:scale(.96)}
+/* three spot pills share the card width evenly, so they never hang past its edge */
+.spots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%}
+.card button.spot{min-width:0;justify-content:center;padding:5px 6px 5px 5px;font-size:10px;letter-spacing:.05em;line-height:1.1;text-align:left}
+.card button.spot span{overflow-wrap:anywhere}
+.card button.spot i{width:16px;height:16px}
+.card button.spot{gap:4px;padding:5px 4px 5px 4px;letter-spacing:.02em}
+.card button.spot span{overflow-wrap:normal}
+.card button.spot i{width:14px;height:14px}

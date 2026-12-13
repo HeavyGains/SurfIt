@@ -293,6 +293,13 @@ function updateWave(){
   const lamp=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,2,8),new THREE.MeshBasicMaterial({color:0xfff0a8}));lamp.position.y=17;lh.add(lamp);
   const cap=new THREE.Mesh(new THREE.ConeGeometry(1.7,2,8),mat(0xe8503a));cap.position.y=19;lh.add(cap);
   lh.position.set(lb.x*1.06,2,lb.z*1.06);scene.add(lh);
+  /* Moonlight Bay only: a field of stars and a glow round the moon */
+  {const N=420,sp=new Float32Array(N*3);for(let i=0;i<N;i++){const th=Math.random()*Math.PI*2,y=0.08+Math.random()*0.92,r=Math.sqrt(1-y*y);
+     sp[i*3]=Math.cos(th)*r*560;sp[i*3+1]=y*560;sp[i*3+2]=Math.sin(th)*r*560;}
+   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(sp,3));
+   const stars=new THREE.Points(g,new THREE.PointsMaterial({color:0xeaf0ff,size:2.2,sizeAttenuation:false,fog:false,transparent:true,opacity:0.85,depthWrite:false}));
+   stars.renderOrder=0;stars.frustumCulled=false;stars.visible=false;scene.add(stars);
+   spotHooks.push(sp2=>{stars.visible=sp2.id==='moon';});}
   /* Midday Lagoon only: overwater bungalows on a walkway, a wooden pier, rocks and moored sailboats */
   const lagoon=new THREE.Group();lagoon.visible=false;scene.add(lagoon);
   spotHooks.push(sp=>{lagoon.visible=sp.id==='lagoon';});
