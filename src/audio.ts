@@ -4,6 +4,8 @@ export const SFX=(()=>{
   let ctx:AudioContext|null=null,master,roarG,roarF,brown,white,on=true;
   function init(){
     if(ctx){if(ctx.state==='suspended')ctx.resume();return;}
+    /* iPhone: play even with the silent switch on, like a media app (Safari 16.4+) */
+    try{const as=(navigator as any).audioSession;if(as)as.type='playback';}catch(e){}
     const AC=window.AudioContext||(window as any).webkitAudioContext;if(!AC)return;
     try{ctx=new AC();}catch(e){return;}
     master=ctx.createGain();master.gain.value=on?0.8:0;master.connect(ctx.destination);

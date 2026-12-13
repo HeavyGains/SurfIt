@@ -597,6 +597,8 @@ el.tuck.addEventListener('pointerup',tuckUp);el.tuck.addEventListener('lostpoint
 el.tuck.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('pointerdown',()=>SFX.init(),true);
 addEventListener('keydown',()=>SFX.init(),true);
+/* iOS only unlocks audio on touchend/click, not pointerdown */
+addEventListener('touchend',()=>SFX.init(),true);addEventListener('click',()=>SFX.init(),true);
 /* pause: the button, Esc or P, or the app going to the background freezes the ride; Resume or Menu from the card */
 let paused=false;const pauseCard=$('pauseCard');
 const canPause=()=>!G.demo&&!G.ended&&!titling()&&!paused;
