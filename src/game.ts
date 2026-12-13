@@ -523,7 +523,19 @@ el.tuck.addEventListener('pointerup',tuckUp);el.tuck.addEventListener('lostpoint
 el.tuck.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('pointerdown',()=>SFX.init(),true);
 addEventListener('keydown',()=>SFX.init(),true);
-document.addEventListener('visibilitychange',()=>SFX.pause(document.hidden));
+/* pause: the button, Esc or P, or the app going to the background freezes the ride; Resume or Menu from the card */
+let paused=false;const pauseCard=$('pauseCard');
+const canPause=()=>!G.demo&&!G.ended&&!titling()&&!paused;
+function setPaused(on:boolean){if(on&&!canPause())return;paused=on;pauseCard.hidden=!on;SFX.pause(on||document.hidden);
+  if(!on)last=performance.now();}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)setPaused(true);else SFX.pause(paused);});
+$('pauseBtn').addEventListener('pointerdown',e=>e.stopPropagation());
+$('pauseBtn').addEventListener('click',e=>{e.stopPropagation();setPaused(true);});
+$('resume').addEventListener('click',()=>setPaused(false));
+$('pMenu').addEventListener('click',()=>{paused=false;pauseCard.hidden=true;SFX.pause(false);el.card.hidden=true;G.demo=true;resetRun();
+  titleEl.hidden=false;document.body.classList.add('titling');renderLauncher();});
+addEventListener('keydown',e=>{if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();e.stopImmediatePropagation();setPaused(!paused);}
+  else if(paused){e.stopImmediatePropagation();if(e.code==='Enter'||e.code==='Space'){e.preventDefault();setPaused(false);}}},true);
 $('snd').addEventListener('pointerdown',e=>e.stopPropagation());
 $('snd').addEventListener('click',e=>{SFX.init();const on=SFX.toggle();$('sndWaves').style.display=on?'':'none';$('sndX').style.display=on?'none':'';(e.currentTarget as HTMLElement).setAttribute('aria-label',on?'Mute sound':'Turn sound on');});
 addEventListener('keydown',e=>{if(pl.air&&!G.demo&&!e.repeat){const t={ArrowLeft:'spin',ArrowRight:'spin',KeyQ:'flip',KeyE:'grab'}[e.code];if(t){e.preventDefault();queueTrick(t);return;}}});
@@ -1004,7 +1016,7 @@ function step(dt){
 function frame(now){
   const rdt=Math.min(0.05,(now-last)/1000);last=now;RDT=rdt;
   let ts=1;if(G.stopT>0){G.stopT-=rdt;ts=0.04;}else if(G.slowT>0){G.slowT-=rdt;ts=0.28+0.72*sstep(0.35,0,G.slowT);}
-  step(rdt*ts);updateWave();
+  if(!paused){step(rdt*ts);updateWave();}
   renderer.render(scene,camera);
   if(titling())drawPreview(now);
   requestAnimationFrame(frame);

@@ -29,6 +29,7 @@
       <div class="score" id="score">0</div>
     </div>
     <div class="right">
+      <button class="snd" id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg></button>
       <button class="snd" id="snd" aria-label="Mute sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path id="sndWaves" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path id="sndX" d="M16 9l6 6M22 9l-6 6" style="display:none"/></svg></button>
       <div class="combo" id="combo"><div class="in"><b id="mult">×1</b><small>COMBO</small></div></div>
     </div>
@@ -68,6 +69,13 @@
     </dl>
     <button id="again">Ride another wave</button>
     <button id="menu" class="ghost">Menu</button>
+  </div>
+</div>
+<div class="card" id="pauseCard" hidden>
+  <div class="box">
+    <h2>Paused</h2>
+    <button id="resume">Resume</button>
+    <button id="pMenu" class="ghost">Menu</button>
   </div>
 </div>
 <div class="card title" id="title">
