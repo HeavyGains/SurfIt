@@ -293,6 +293,40 @@ function updateWave(){
   const lamp=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,2,8),new THREE.MeshBasicMaterial({color:0xfff0a8}));lamp.position.y=17;lh.add(lamp);
   const cap=new THREE.Mesh(new THREE.ConeGeometry(1.7,2,8),mat(0xe8503a));cap.position.y=19;lh.add(cap);
   lh.position.set(lb.x*1.06,2,lb.z*1.06);scene.add(lh);
+  /* Midday Lagoon only: overwater bungalows on a walkway, a wooden pier, rocks and moored sailboats */
+  const lagoon=new THREE.Group();lagoon.visible=false;scene.add(lagoon);
+  spotHooks.push(sp=>{lagoon.visible=sp.id==='lagoon';});
+  const wood=mat(0x9a6a44),wood2=mat(0x7d5536),thatch=mat(0xd9b06a),thatch2=mat(0xc89a52),wall=mat(0xfbeedd),rock=mat(0x8d8a86),rock2=mat(0xa7a29a);
+  const at=(u:number,d:number,y=0)=>{const c=curve.getPoint(u),t=curve.getTangent(u);const o=new THREE.Vector3(t.z,0,-t.x);if(o.dot(c)<0)o.negate();
+    return {p:new THREE.Vector3(c.x+o.x*d,y,c.z+o.z*d),o,t};};
+  const box=(w,h,d,m,x,y,z,g:THREE.Object3D)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);g.add(b);return b;};
+  const face=(g:THREE.Object3D,o:THREE.Vector3)=>g.rotation.y=Math.atan2(o.x,o.z);
+  /* bungalows: a walkway runs out from the beach and bends along the lagoon, a thatched hut on stilts at each stop */
+  {const g=new THREE.Group();const s0=at(0.74,0);face(g,s0.o);g.position.copy(s0.p);g.scale.setScalar(1.6);lagoon.add(g);
+   box(2.2,0.3,34,wood,0,1.6,-17,g);                                  /* walkway out from the beach (toward the water is -z) */
+   box(52,0.3,2.2,wood,0,1.6,-34,g);                                  /* cross walk */
+   for(let k=0;k<6;k++){const x=-24+k*9.6,z=-40;const h=new THREE.Group();h.position.set(x,0,z);g.add(h);
+     for(const [sx,sz] of [[-2,-2],[2,-2],[-2,2],[2,2]])box(0.35,3.2,0.35,wood2,sx,0.2,sz,h);
+     box(5.4,0.35,5.4,wood,0,1.7,0,h);box(4.2,2.4,4.2,wall,0,3.1,0,h);
+     const r=new THREE.Mesh(new THREE.ConeGeometry(4.4,3.2,4),k%2?thatch:thatch2);r.position.y=5.8;r.rotation.y=Math.PI/4;h.add(r);
+     box(1.2,0.3,3.6,wood,0,1.6,3.8,h);}
+   for(let z=-4;z>-34;z-=6)box(0.3,2.6,0.3,wood2,1.2,0.3,z,g);}
+  /* pier with a little shade hut at the end */
+  {const g=new THREE.Group();const s0=at(0.5,0);face(g,s0.o);g.position.copy(s0.p);g.scale.setScalar(2.2);lagoon.add(g);
+   box(3,0.35,46,wood,0,1.5,-23,g);for(let z=-3;z>-46;z-=5){box(0.4,3,0.4,wood2,-1.4,0.2,z,g);box(0.4,3,0.4,wood2,1.4,0.2,z,g);}
+   box(0.15,1,46,wood2,1.45,2.2,-23,g);box(0.15,1,46,wood2,-1.45,2.2,-23,g);
+   const r=new THREE.Mesh(new THREE.ConeGeometry(3.4,2.4,4),thatch);r.position.set(0,5.2,-44);r.rotation.y=Math.PI/4;g.add(r);
+   for(const [sx,sz] of [[-1.3,-42.5],[1.3,-42.5],[-1.3,-45.5],[1.3,-45.5]])box(0.3,3,0.3,wood2,sx,3.2,sz,g);}
+  /* rocks along the shore and a few out in the water */
+  for(let k=0;k<26;k++){const u=0.08+k*0.031+rnd(-0.01,0.01),d=k%3===0?rnd(-24,-10):rnd(-4,3);const q=at(u,d);
+    const r=new THREE.Mesh(new THREE.DodecahedronGeometry(1,0),k%2?rock:rock2);const sz=rnd(2.5,6);r.scale.set(sz*rnd(1,1.6),sz*rnd(0.6,1),sz);
+    r.position.set(q.p.x,rnd(-0.4,0.3)*sz,q.p.z);r.rotation.set(rnd(0,3),rnd(0,3),rnd(0,3));lagoon.add(r);}
+  /* moored sailboats */
+  for(const [u,d,c] of [[0.42,-40,0xff6b4a],[0.56,-70,0xffd24a],[0.62,-45,0x2f9ad0],[0.86,-60,0xffffff]] as [number,number,number][]){
+    const q=at(u,d);const b=new THREE.Group();b.position.set(q.p.x,0,q.p.z);b.rotation.y=rnd(0,6.28);b.scale.setScalar(2.2);lagoon.add(b);
+    const hull=new THREE.Mesh(new THREE.CylinderGeometry(1.1,0.7,5.5,6,1),mat(0xfaf3e8));hull.rotation.z=Math.PI/2;hull.scale.z=0.55;hull.position.y=0.3;b.add(hull);
+    box(0.2,7,0.2,wood2,0,4,0,b);
+    const sail=new THREE.Mesh(new THREE.ConeGeometry(2.1,6,3),mat(c));sail.scale.z=0.12;sail.position.set(-0.9,4.3,0);b.add(sail);}
 }
 
 /* ---------- player ---------- */
