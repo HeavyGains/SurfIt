@@ -211,3 +211,5 @@ body.titling .hud{opacity:0;pointer-events:none}
 .card.title button#play{padding:12px 18px}
 .card.title button.ghost{font-size:15px;padding:8px 14px}
 @media (orientation:portrait) and (max-height:620px){.card.title .preview{height:78px}.card.title .logo{font-size:36px}}
+/* the box width includes its padding, so on narrow phones it never overflows the card and slides off-centre */
+.card .box{box-sizing:border-box}
