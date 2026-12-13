@@ -12,7 +12,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import maleUrl from './assets/surfer-male.glb?url';
 import femaleUrl from './assets/surfer-female.glb?url';
 import { faceMale, faceFemale } from './faces';
-import { makeRig, useClip, animateClip, paddlePose } from './rig';
+import { makeRig, useClip, animateClip, paddlePose, airPose } from './rig';
 import surfClipUrl from './assets/anim-surf.glb?url';
 import sealUrl from './assets/seal.glb?url';
 import turtleUrl from './assets/turtle.glb?url';
@@ -654,7 +654,9 @@ function drawPreview(now:number){
   pv.upper.rotation.y=0.12*c;pv.rider.scale.y=0.94+0.04*Math.sin(t*2.3+1);
   if((pv as any).rig){const d=pvLast?Math.min(0.05,(now-pvLast)/1000):0;/* test hook: window.__TUCK=1 shows the in-ride tuck on the launcher card */
     const tk=(window as any).__TUCK;if(tk){pv.upper.rotation.set(0,0,-0.6);pv.rider.scale.y=0.66;pv.armF.rotation.set(0.6,0,-0.9);pv.armB.rotation.set(-0.5,0,0.9);pv.foreF.rotation.z=1.1;pv.foreB.rotation.z=-1.1;}
-    animateClip((pv as any).rig,d,pv,tk?1:0);}pvLast=now;
+    animateClip((pv as any).rig,d,pv,tk?1:0);
+    /* test hook: window.__AIR={crouch,grab,flip,spin,air} shows an air-trick pose on the launcher card */
+    {const aw=(window as any).__AIR;if(aw)airPose((pv as any).rig,pv.rider,aw);}}pvLast=now;
   pvR.render(pvScene,pvCam);
 }
 /* one live-recoloured texture per surfer model, shared by the player and the launcher preview */
@@ -862,6 +864,10 @@ function step(dt){
     player.armF.rotation.z=lerp(-1.3*Math.sin(Math.PI*k),-1.6,grab);player.armB.rotation.z=1.1*Math.sin(Math.PI*k)*(1-grab);
     player.foreF.rotation.z=lerp(0.2+0.5*Math.sin(T*9),1.2,grab);player.foreB.rotation.z=-0.2-0.5*Math.sin(T*9+1);
     player.upper.rotation.y=Math.sin(Math.PI*k)*0.5*(1-grab);
+    /* rigged surfer: its own trick poses (crouch, arms out, wind-up spins, balled flips, rail grabs) */
+    {const P=player as any;if(P.rig){const air=Math.sin(Math.PI*k),spinW=ck==='spin'?Math.sin(Math.PI*tp):0;
+      P.tuckW=0;animateClip(P.rig,dt,P,0);
+      airPose(P.rig,player.rider,{crouch:Math.max(grab,tuckA,0.35*air),grab,flip:tuckA,spin:spinW,air});}}
     if(k>=1){
       /* landing: a trick caught mid-rotation is a crash; one that has barely started is just dropped */
       const bad=cur&&tp>0.12&&tp<0.88;
@@ -931,7 +937,8 @@ function step(dt){
     fF.rotation.z+=((tk?1.1:0.15+0.15*Math.sin(T*2.3+0.7)+0.45*Math.max(0,vf))-fF.rotation.z)*k;
     fB.rotation.z+=((tk?-1.1:-0.2-0.15*Math.sin(T*2.3+2.9)-0.45*Math.max(0,-vf))-fB.rotation.z)*k;
     player.head.rotation.y+=(-u.rotation.y*0.7-player.head.rotation.y)*k;
-    const P=player as any;if(P.rig){P.tuckW+=((tk?1:0)-P.tuckW)*k;animateClip(P.rig,dt,P,P.tuckW);}
+    const P=player as any;if(P.rig){P.tuckW+=((tk?1:pl.landT>0?0.6:0)-P.tuckW)*k;  /* landing: soak it up in a crouch */
+      animateClip(P.rig,dt,P,P.tuckW);}
   }
   function wipeout(msg){
     if(pl.wipe>0)return;pl.wipe=1.6;pl.kick=false;stopBalance();pl.barrelT=0;pl.air=false;G.combo=0;G.comboT=0;G.shake=0.7;

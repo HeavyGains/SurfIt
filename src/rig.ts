@@ -196,3 +196,51 @@ export function paddlePose(c:ClipRig,rider:THREE.Object3D,t:number,w:number){
   for(const [b,q] of c.saved)b.quaternion.slerpQuaternions(q,b.quaternion.clone(),w);
   c.fig.position.lerpVectors(p0,c.fig.position.clone(),w);c.fig.updateMatrixWorld(true);
 }
+
+/* ---- Air tricks, layered over the clip pose. Each layer is built at full strength and blended in by its weight.
+   Rider frame: x nose, y up, z chest (and toe) side; the left foot and arm are the front ones. ---- */
+function layer(c:ClipRig,w:number,fn:()=>void){
+  if(w<0.01)return;
+  const keep:[THREE.Bone,THREE.Quaternion][]=[...c.saved.keys()].map(b=>[b,b.quaternion.clone()]);
+  const hp=c.bones.Hips.position.clone();fn();
+  for(const [b,q] of keep)b.quaternion.slerpQuaternions(q,b.quaternion.clone(),w);
+  c.bones.Hips.position.lerpVectors(hp,c.bones.Hips.position.clone(),w);c.fig.updateMatrixWorld(true);
+}
+/* two-bone IK for an arm: shoulder to hand target, elbow bending toward `hint` */
+function reach(c:ClipRig,u:string,l:string,target:THREE.Vector3,hint:THREE.Vector3){
+  const hand=l==='LeftForeArm'?'LeftHand':'RightHand';const w=(n:string)=>c.bones[n].getWorldPosition(V());
+  const sh=w(u),l1=sh.distanceTo(w(l)),l2=w(l).distanceTo(w(hand));
+  const d=target.clone().sub(sh);const len=Math.min(d.length(),l1+l2-1e-3);const dir=d.normalize();
+  const a=(l1*l1-l2*l2+len*len)/(2*len),h=Math.sqrt(Math.max(0,l1*l1-a*a));
+  const hn=hint.clone().addScaledVector(dir,-hint.dot(dir)).normalize();
+  const el=sh.clone().addScaledVector(dir,a).addScaledVector(hn,h);
+  aim(c,u,el.clone().sub(sh),null);aim(c,l,sh.clone().addScaledVector(dir,len).sub(el),null);
+}
+export type AirW={crouch:number,grab:number,flip:number,spin:number,air:number};
+export function airPose(c:ClipRig,rider:THREE.Object3D,w:AirW){
+  const rq=rider.getWorldQuaternion(Q()),R=(x:number,y:number,z:number)=>V().set(x,y,z).applyQuaternion(rq);
+  /* legs fold under the body (the barrel crouch, feet stay on the deck) */
+  layer(c,w.crouch,()=>tuckPose(c,rider));
+  /* floating: arms out wide for balance, a little up */
+  layer(c,w.air*(1-w.grab)*(1-w.flip)*0.8,()=>{
+    aim(c,'LeftArm',R(0.85,0.15,0.35),null);aim(c,'LeftForeArm',R(0.9,0.3,0.2),null);
+    aim(c,'RightArm',R(-0.85,0.2,0.3),null);aim(c,'RightForeArm',R(-0.9,0.35,0.15),null);});
+  /* spin: shoulders wind into the turn, arms flung wide and high, head leading */
+  layer(c,w.spin,()=>{
+    turnIn(c.bones.Spine1,rider,Q().setFromEuler(new THREE.Euler(0,0.55,0)));
+    aim(c,'LeftArm',R(0.7,0.55,-0.45),null);aim(c,'LeftForeArm',R(0.6,0.75,-0.3),null);
+    aim(c,'RightArm',R(-0.55,0.7,0.45),null);aim(c,'RightForeArm',R(-0.3,0.9,0.3),null);
+    aim(c,'Head',R(0.6,0.4,-0.7),null);});
+  /* flip: balled up tight, both hands pulling the shins in */
+  layer(c,w.flip,()=>{
+    const kF=c.bones.LeftLeg.getWorldPosition(V()),kB=c.bones.RightLeg.getWorldPosition(V());
+    reach(c,'LeftArm','LeftForeArm',kF.add(R(0.02,-0.12,0.12)),R(0.4,0.3,1));
+    reach(c,'RightArm','RightForeArm',kB.add(R(0.02,-0.12,0.12)),R(-0.4,0.3,1));
+    turnIn(c.bones.Spine1,rider,Q().setFromEuler(new THREE.Euler(0.35,0,-0.25)));});
+  /* grab: front hand reaches down to the toe-side rail just ahead of the front foot, back arm thrown up behind */
+  layer(c,w.grab,()=>{
+    const fF=c.bones.LeftFoot.getWorldPosition(V());
+    reach(c,'LeftArm','LeftForeArm',fF.add(R(0.12,-0.02,0.24)),R(0.5,0.6,0.4));
+    aim(c,'RightArm',R(-0.65,0.7,-0.2),null);aim(c,'RightForeArm',R(-0.4,0.9,-0.1),null);
+    aim(c,'Head',R(0.55,-0.35,0.75),null);});
+}
