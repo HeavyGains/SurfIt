@@ -191,3 +191,11 @@ body.titling .hud{opacity:0;pointer-events:none}
 .crow[hidden]{display:none}
 .swatches.dots{gap:8px;margin:0}
 .card .swatches.dots button.swatch{width:30px;height:30px;border-radius:50%}
+/* cards scroll when they don't fit (the launcher grew with the colour rows); the page itself never scrolls */
+.card{overflow-y:auto;place-items:safe center;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-top:max(10px,env(safe-area-inset-top,0px));padding-bottom:max(10px,env(safe-area-inset-bottom,0px))}
+@media (orientation:portrait) and (max-height:760px){
+  .card.title .box{gap:8px;padding-top:16px;padding-bottom:16px}
+  .card.title .preview{height:104px}
+  .card .swatches.dots button.swatch{width:28px;height:28px}
+  .crow{margin:0 0 2px}
+}
