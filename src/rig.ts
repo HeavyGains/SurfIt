@@ -97,7 +97,7 @@ export function poseRig(r:Rig,t:Targets){
    turns, copied from the shape-built surfer's upper body and arms), and when tucking it blends toward the
    joint-target crouch above. Clip space: feet along x with the left (front) foot toward +x, chest toward +z,
    the same as the board. */
-export type ClipRig=Rig&{sc?:number,mixer:THREE.AnimationMixer,base:THREE.Vector3,saved:Map<THREE.Bone,THREE.Quaternion>};
+export type ClipRig=Rig&{restLocal:Map<THREE.Bone,THREE.Quaternion>,sc?:number,mixer:THREE.AnimationMixer,base:THREE.Vector3,saved:Map<THREE.Bone,THREE.Quaternion>};
 
 export function useClip(r:Rig,clip:THREE.AnimationClip):ClipRig{
   const c=r as ClipRig;
@@ -105,6 +105,7 @@ export function useClip(r:Rig,clip:THREE.AnimationClip):ClipRig{
   c.mixer=new THREE.AnimationMixer(c.fig);c.mixer.clipAction(clip).play();
   c.saved=new Map();for(const n in c.rest)c.saved.set(c.rest[n].bone,Q());
   c.saved.set(c.bones.Spine,Q());c.saved.set(c.bones.Spine1,Q());
+  c.restLocal=new Map([c.bones.Spine,c.bones.Spine1].map(b=>[b,b.quaternion.clone()]));
   return c;
 }
 /* turn a bone by a rotation given in the frame of `frame` (e.g. the rider) */
@@ -158,4 +159,40 @@ function tuckPose(c:ClipRig,rider:THREE.Object3D){
   /* arms */
   aim(c,'LeftArm',R(0.75,-0.45,0.5),null);aim(c,'LeftForeArm',R(0.85,-0.35,0.2),null);
   aim(c,'RightArm',R(-0.3,-0.85,0.45),null);aim(c,'RightForeArm',R(-0.15,-0.9,0.35),null);
+}
+
+/* Paddling in: lying prone on the board, chest lifted, head up looking ahead, legs straight back with the
+   toes pointed, arms doing alternating crawl strokes down into the water beside the rails. Built in the
+   rider's frame (x nose, y up, z chest side when standing) and blended over the clip pose by w. */
+function setFrame(c:ClipRig,n:string,axis:THREE.Vector3,left:THREE.Vector3){
+  const ch=c.rest[n];const figQ=c.fig.getWorldQuaternion(Q());
+  frameDelta(ch.restAxis.clone().applyQuaternion(figQ),c.restLeft.clone().applyQuaternion(figQ),axis,left,_q);
+  ch.bone.quaternion.copy(ch.bone.parent!.getWorldQuaternion(Q()).invert().multiply(_q.clone().multiply(figQ.clone().multiply(ch.restQ))));
+  ch.bone.updateMatrixWorld(true);
+}
+export function paddlePose(c:ClipRig,rider:THREE.Object3D,t:number,w:number){
+  if(w<0.01)return;
+  for(const [b,q] of c.saved)q.copy(b.quaternion);
+  const p0=c.fig.position.clone();
+  const rq=rider.getWorldQuaternion(Q()),R=(x:number,y:number,z:number)=>V().set(x,y,z).applyQuaternion(rq);
+  /* body: head toward the nose, chest down on the deck, left side toward -z */
+  setFrame(c,'Hips',R(1,0.04,0),R(0,0,-1));
+  for(const [b,q] of c.restLocal){b.quaternion.copy(q);b.updateMatrixWorld(true);}
+  setFrame(c,'Spine2',R(1,0.42,0),R(0,0,-1));
+  aim(c,'Neck',R(1,0.95,0),null);
+  aim(c,'Head',R(1,0.75,0),R(1,-0.35,0));
+  /* legs straight back, a little apart, feet lifted slightly, toes pointed */
+  ([['LeftUpLeg','LeftLeg','LeftFoot',-1],['RightUpLeg','RightLeg','RightFoot',1]] as [string,string,string,number][]).forEach(([u,l,f,sd])=>{
+    aim(c,u,R(-1,0.02,0.07*sd),R(0,-1,0));aim(c,l,R(-1,0.08,0.05*sd),null);aim(c,f,R(-1,-0.25,0.02*sd),null);});
+  /* arms: alternating strokes. Reach toward the nose, pull down through the water beside the rail, sweep back
+     to the hip, then recover up and over */
+  ([['LeftArm','LeftForeArm',-1,0],['RightArm','RightForeArm',1,Math.PI]] as [string,string,number,number][]).forEach(([u,l,sd,ph])=>{
+    const a=t*4.6+ph,ca=Math.cos(a),sa=Math.sin(a),dn=Math.max(0,sa),lift=(v:number)=>v>0?-0.95*v:-0.35*v;
+    aim(c,u,R(ca,lift(sa)-0.15,sd*(0.42+0.28*dn)),null);
+    const b=a+0.55;aim(c,l,R(Math.cos(b),lift(Math.sin(b))-0.3,sd*(0.3+0.2*dn)),null);});
+  /* hips just above the deck, a little behind centre so the head sits toward the nose */
+  const target=rider.localToWorld(V().set(-0.1,0.13,0)),hips=c.bones.Hips.getWorldPosition(V()),par=c.fig.parent!;
+  c.fig.position.add(par.worldToLocal(target.clone()).sub(par.worldToLocal(hips)));
+  for(const [b,q] of c.saved)b.quaternion.slerpQuaternions(q,b.quaternion.clone(),w);
+  c.fig.position.lerpVectors(p0,c.fig.position.clone(),w);c.fig.updateMatrixWorld(true);
 }

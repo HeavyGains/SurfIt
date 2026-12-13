@@ -10,7 +10,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import maleUrl from './assets/surfer-male.glb?url';
 import femaleUrl from './assets/surfer-female.glb?url';
 import { faceMale, faceFemale } from './faces';
-import { makeRig, useClip, animateClip } from './rig';
+import { makeRig, useClip, animateClip, paddlePose } from './rig';
 import surfClipUrl from './assets/anim-surf.glb?url';
 import sealUrl from './assets/seal.glb?url';
 import turtleUrl from './assets/turtle.glb?url';
@@ -428,7 +428,7 @@ function updateStreaks(dt,amt,cx,cz){
 const G={stopT:0,slowT:0,size:1,wave:1,score:0,combo:0,comboT:0,bestMult:1,airs:0,bestChain:0,barrelTot:0,barrels:0,pearls:0,near:0,hits:0,wipes:0,endPending:false,goals:[] as any[],phase:'ride',padT:0,shoreT:0,shoreCall:false,shoreAmt:0,runT:0,demo:true,ended:false,shake:0,fovKick:0};
 const MAX_WIPES=3;
 /* paddle-in: the marker sweeps across the meter as the wave lifts you; tap in the sweet spot to pop up */
-const PAD_LEAD=0.7,PAD_SWEEP=2.2,PAD_SWEET=0.72;
+const PAD_LEAD=0.7,PAD_SWEEP=(window as any).__PADT||2.2,PAD_SWEET=0.72;
 const SHORE_LEN=4.2;   // ride-out: wave settles, surfer celebrates, camera eases back, then the card
 const mult=()=>Math.min(8,1+Math.floor(G.combo/2));
 const floatsEl=document.getElementById('floats'),glowEl=document.getElementById('glow');
@@ -786,10 +786,13 @@ function step(dt){
   }
   /* prone paddling pose while waiting to pop up */
   pl.prone+=((G.phase==='paddle'?1:0)-pl.prone)*(1-Math.exp(-dt*(G.phase==='paddle'?6:12)));
-  {const pr=pl.prone;player.rider.rotation.z=-1.42*pr;player.rider.position.set(-0.62*pr,0.02*pr,0);
+  {const pr=pl.prone,PR=(player as any).rig;
+   /* the rigged surfer lies down with its own bones (paddlePose); only the old stand-in tips the whole rider over */
+   if(PR){player.rider.rotation.z=0;player.rider.position.set(0,0,0);}else{player.rider.rotation.z=-1.42*pr;player.rider.position.set(-0.62*pr,0.02*pr,0);}
    if(pr>0.05){const sw=T*5.5;player.armF.rotation.z=lerp(player.armF.rotation.z,Math.sin(sw)*1.3-0.4,pr);player.armB.rotation.z=lerp(player.armB.rotation.z,Math.sin(sw+Math.PI)*1.3+0.4,pr);
      player.foreF.rotation.z=lerp(player.foreF.rotation.z,0.7*Math.max(0,Math.cos(sw)),pr);player.foreB.rotation.z=lerp(player.foreB.rotation.z,-0.7*Math.max(0,-Math.cos(sw)),pr);
-     player.upper.rotation.z=lerp(player.upper.rotation.z,0.25,pr);player.head.rotation.z=0.9*pr;}else player.head.rotation.z=0;}
+     player.upper.rotation.z=lerp(player.upper.rotation.z,0.25,pr);player.head.rotation.z=0.9*pr;}else player.head.rotation.z=0;
+   if(PR)paddlePose(PR,player.rider,T,pr);}
   /* ride-out celebration: stand tall, arms up */
   if(G.phase==='shore'&&!(pl.wipe>0)&&!pl.air){const c=sstep(0.3,1.2,G.shoreT),k=1-Math.exp(-dt*5);
     player.armF.rotation.z+=(lerp(player.armF.rotation.z,2.3+Math.sin(T*4)*0.15,c)-player.armF.rotation.z)*k;
