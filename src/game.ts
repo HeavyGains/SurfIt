@@ -4,6 +4,7 @@ import { SFX } from './audio';
 import { clamp, lerp, sstep, rnd, $, fmt } from './util';
 import { pickGoals, checkGoals, finishGoals } from './goals';
 import { recordRun, loadProgress } from './progress';
+import { SPOTS, Spot, loadSpot, saveSpot } from './locations';
 import { SURFERS, SKINS, HAIRS, SHORTS, TOPS, loadLooks, saveLooks } from './looks';
 import { makeRecolor } from './recolor';
 import { BOARDS, boardCanvas, boardTexture } from './boards';
@@ -42,24 +43,24 @@ const SUN=new THREE.Vector3(-0.85,0.11,-0.52).normalize();
 /* sky dome */
 const sky=new THREE.Mesh(new THREE.SphereGeometry(600,32,16),new THREE.ShaderMaterial({
   side:THREE.BackSide,depthWrite:false,fog:false,
-  uniforms:{sunDir:{value:SUN}},
+  uniforms:{sunDir:{value:SUN},cTop:{value:new THREE.Vector3()},cMid:{value:new THREE.Vector3()},cLow:{value:new THREE.Vector3()},cHaze:{value:new THREE.Vector3()},cGlow:{value:new THREE.Vector3()},cCore:{value:new THREE.Vector3()},cDisk:{value:new THREE.Vector3()}},
   vertexShader:'varying vec3 vDir;void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-  fragmentShader:`uniform vec3 sunDir;varying vec3 vDir;
+  fragmentShader:`uniform vec3 sunDir,cTop,cMid,cLow,cHaze,cGlow,cCore,cDisk;varying vec3 vDir;
   void main(){vec3 d=normalize(vDir);float h=d.y;
-   vec3 top=vec3(0.20,0.11,0.33),mid=vec3(0.84,0.34,0.44),low=vec3(0.99,0.66,0.47);
+   vec3 top=cTop,mid=cMid,low=cLow;
    vec3 col=mix(low,mid,smoothstep(0.02,0.24,h));col=mix(col,top,smoothstep(0.2,0.7,h));
    if(h<0.0)col=low;
-   col=mix(col,vec3(1.0,0.80,0.63),exp(-abs(h)*15.0)*0.5);
+   col=mix(col,cHaze,exp(-abs(h)*15.0)*0.5);
    float s=max(dot(d,normalize(sunDir)),0.0);
-   col+=vec3(1.0,0.5,0.22)*pow(s,6.0)*0.5;col+=vec3(1.0,0.82,0.5)*pow(s,70.0)*0.7;
-   col=mix(col,vec3(1.0,0.96,0.82),smoothstep(0.9982,0.999,s));
+   col+=cGlow*pow(s,6.0)*0.5;col+=cCore*pow(s,70.0)*0.7;
+   col=mix(col,cDisk,smoothstep(0.9982,0.999,s));
    gl_FragColor=vec4(col,1.0);}`
 }));
 sky.renderOrder=-1;
 scene.add(sky);
 
 /* lights */
-scene.add(new THREE.HemisphereLight(0xffc4a4,0x1a6a78,0.72));
+const hemiL=new THREE.HemisphereLight(0xffc4a4,0x1a6a78,0.72);scene.add(hemiL);
 const sunL=new THREE.DirectionalLight(0xffa463,0.55);sunL.position.copy(SUN).multiplyScalar(100);scene.add(sunL);
 const fill=new THREE.DirectionalLight(0xffe0cf,0.5);fill.position.set(60,45,90);scene.add(fill);
 
@@ -138,6 +139,20 @@ const C=h=>new THREE.Color(h);
 const COL={backDeep:C(0x0c4860),backTop:C(0x1d7f8e),glow:C(0x78f8dc),mid:C(0x15a4a8),deep:C(0x0a5670),warm:C(0xffd2a0),glint:C(0xfff2cf),
   trough:C(0x12798a),flat:C(0x22a59f),reef:C(0x56d8c2),foam:C(0xfff1e6),lipLight:C(0xc8fff1)};
 const tmp=new THREE.Color(),tmp2=new THREE.Color();
+/* the current surf spot: swaps the sky, sun, light, fog, water and scenery colours in place */
+const spotHooks:((sp:Spot)=>void)[]=[];let spot=loadSpot();
+function applySpot(sp:Spot){spot=sp;
+  SUN.set(...sp.sunDir).normalize();sunL.position.copy(SUN).multiplyScalar(100);
+  const u=(sky.material as THREE.ShaderMaterial).uniforms,k=sp.sky;
+  u.cTop.value.set(...k.top);u.cMid.value.set(...k.mid);u.cLow.value.set(...k.low);u.cHaze.value.set(...k.haze);u.cGlow.value.set(...k.glow);u.cCore.value.set(...k.core);u.cDisk.value.set(...k.disk);
+  (scene.fog as THREE.Fog).color.setHex(sp.fog);
+  hemiL.color.setHex(sp.hemi[0]);hemiL.groundColor.setHex(sp.hemi[1]);hemiL.intensity=sp.hemi[2];
+  sunL.color.setHex(sp.sun[0]);sunL.intensity=sp.sun[1];fill.color.setHex(sp.fill[0]);fill.intensity=sp.fill[1];
+  waterMat.specular.setHex(sp.spec);
+  for(const key in sp.water)(COL as any)[key].setHex((sp.water as any)[key]);
+  for(const h of spotHooks)h(sp);
+  document.querySelectorAll('.spotName').forEach(e=>e.textContent=sp.name);
+}
 const rowP=[];for(let i=0;i<NX;i++)rowP.push(mkP());
 const _lv=new THREE.Vector3();
 function updateWave(){
@@ -200,16 +215,20 @@ function updateWave(){
 {
   const g=new THREE.PlaneGeometry(1400,1400,56,56);g.rotateX(-Math.PI/2);
   const p=((g.attributes.position as THREE.BufferAttribute).array as Float32Array);const cols=new Float32Array(p.length);
-  for(let i=0;i<p.length;i+=3){p[i+1]=-0.55+Math.random()*0.2;
-    tmp.copy(COL.flat).lerp(COL.backDeep,Math.random()*0.35);cols[i]=tmp.r;cols[i+1]=tmp.g;cols[i+2]=tmp.b;}
+  const rn=new Float32Array(p.length/3).map(()=>Math.random()*0.35);
+  for(let i=0;i<p.length;i+=3)p[i+1]=-0.55+Math.random()*0.2;
   g.setAttribute('color',new THREE.BufferAttribute(cols,3));
-  scene.add(new THREE.Mesh(g,new THREE.MeshPhongMaterial({vertexColors:true,flatShading:true,shininess:60,specular:0x8a5a3a})));
+  const m=new THREE.MeshPhongMaterial({vertexColors:true,flatShading:true,shininess:60,specular:0x8a5a3a});scene.add(new THREE.Mesh(g,m));
+  spotHooks.push(sp=>{for(let i=0;i<rn.length;i++){tmp.copy(COL.flat).lerp(COL.backDeep,rn[i]);cols[i*3]=tmp.r;cols[i*3+1]=tmp.g;cols[i*3+2]=tmp.b;}
+    g.attributes.color.needsUpdate=true;m.specular.setHex(sp.spec);});
 }
 
 /* islands + palms on the horizon, clouds */
 {
   const isl=new THREE.MeshBasicMaterial({color:0x6b3f72,fog:false});
   const isl2=new THREE.MeshBasicMaterial({color:0x8a4f7a,fog:false});
+  const cloudMats:THREE.MeshBasicMaterial[]=[];
+  spotHooks.push(sp=>{isl.color.setHex(sp.islands[0]);isl2.color.setHex(sp.islands[1]);cloudMats.forEach((m,k)=>m.color.setHex(sp.clouds[k%3]));});
   const mk=(x,z,sx,sy,sz,m)=>{const g=new THREE.IcosahedronGeometry(1,1);const me=new THREE.Mesh(g,m);me.scale.set(sx,sy,sz);me.position.set(x,-sy*0.35,z);scene.add(me);return me;};
   mk(-330,-150,70,26,40,isl);mk(-290,-210,40,15,30,isl2);mk(-380,-60,46,12,30,isl2);mk(-250,-300,90,34,50,isl);
   const palm=(x,z,h,lean)=>{
@@ -222,7 +241,7 @@ function updateWave(){
   palm(-318,-144,16,0.25);palm(-332,-150,13,-0.2);palm(-346,-138,18,0.12);palm(-262,-292,15,-0.3);
   const cl=[0xffb58f,0xf39aa0,0xffd0a8];
   for(let k=0;k<9;k++){
-    const grp=new THREE.Group();const m=new THREE.MeshBasicMaterial({color:cl[k%3],fog:false});
+    const grp=new THREE.Group();const m=new THREE.MeshBasicMaterial({color:cl[k%3],fog:false});cloudMats.push(m);
     for(let q=0;q<4;q++){const b=new THREE.Mesh(new THREE.DodecahedronGeometry(1,0),m);b.scale.set(rnd(14,26),rnd(5,9),rnd(9,14));b.position.set(q*16-24,rnd(-3,3),rnd(-6,6));grp.add(b);}
     const a=Math.atan2(SUN.z,SUN.x)+rnd(-0.75,0.6);const r=rnd(360,440);
     grp.position.set(Math.cos(a)*r,rnd(45,150),Math.sin(a)*r);grp.lookAt(0,grp.position.y,0);scene.add(grp);
@@ -246,12 +265,13 @@ function updateWave(){
       const n=i*D.length+j;const d=D[j]+(j>1?Math.sin(i*1.7+j)*2:0);
       pa[n*3]=c.x+out.x*d;pa[n*3+2]=c.z+out.z*d;
       pa[n*3+1]=j<3?HY[j]:HY[j]*bump+Math.sin(i*2.3+j*1.1)*1.5;
-      tmp.copy(cs[j]);if(j>=3&&j<6)tmp.lerp(C(0x7fae5f),0.25+0.25*Math.sin(i*0.9+j));
-      ca[n*3]=tmp.r;ca[n*3+1]=tmp.g;ca[n*3+2]=tmp.b;
     }
     beach.push({c,out,u});
   }
   scene.add(new THREE.Mesh(g,new THREE.MeshPhongMaterial({vertexColors:true,flatShading:true,shininess:4})));
+  spotHooks.push(sp=>{const gr=C(sp.landGreen);for(let i=0;i<NU;i++)for(let j=0;j<D.length;j++){const n=i*D.length+j;
+    tmp.setHex(sp.land[j]);if(j>=3&&j<6)tmp.lerp(gr,0.25+0.25*Math.sin(i*0.9+j));ca[n*3]=tmp.r;ca[n*3+1]=tmp.g;ca[n*3+2]=tmp.b;}
+    g.attributes.color.needsUpdate=true;});
   const trunk=mat(0x6b4a3a),frond=mat(0x2f6b45),frond2=mat(0x3f8450);
   const palm=(x,z,h,lean)=>{
     const grp=new THREE.Group();
@@ -595,6 +615,7 @@ function renderLauncher(){
   $('tSurferName').textContent=looks.surfer.name;$('tTopRow').hidden=looks.surfer.id!=='female';$('tBoardName').textContent=looks.board.name;
   [['tSurfers',SURFERS,looks.surfer.id],['tBoards',BOARDS,looks.board.id]].forEach(([id,list,cur]:any)=>
     [...$(id).children].forEach((b,i)=>b.setAttribute('aria-pressed',String(list[i].id===cur))));
+  [...$('tSpots').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(SPOTS[i]===spot)));
   [['tSkin',SKINS,looks.skin],['tHair',HAIRS,looks.hair],['tShorts',SHORTS,looks.shorts],['tTop',TOPS,looks.top]].forEach(([id,list,cur]:any)=>
     [...$(id).children].forEach((b,i)=>b.setAttribute('aria-pressed',String(list[i]===cur))));
 }
@@ -625,6 +646,10 @@ function showSurfer(){for(const s of [player,pv] as any[]){if(!s.rigs)continue;
 picker($('tSurfers'),SURFERS,it=>{looks.surfer=it;showSurfer();},it=>`center/cover url(${it.id==='female'?faceFemale:faceMale})`);
 picker($('tBoards'),BOARDS,it=>looks.board=it,it=>`center/cover url(${boardCanvas(it).toDataURL()})`);
 $('tBoards').classList.add('boards');
+/* surf spot picker */
+$('tSpots').replaceChildren(...SPOTS.map(sp=>{const b=document.createElement('button');b.type='button';b.className='spot';
+  b.innerHTML='<i></i><span></span>';(b.firstChild as HTMLElement).style.background=sp.swatch;(b.lastChild as HTMLElement).textContent=sp.name;
+  b.addEventListener('click',()=>{saveSpot(sp);applySpot(sp);renderLauncher();});return b;}));
 const dot=(it:any)=>hex(it.show);
 picker($('tSkin'),SKINS,it=>looks.skin=it,dot);picker($('tHair'),HAIRS,it=>looks.hair=it,dot);picker($('tShorts'),SHORTS,it=>looks.shorts=it,dot);picker($('tTop'),TOPS,it=>looks.top=it,dot);
 renderLauncher();
@@ -1037,6 +1062,7 @@ function frame(now){
   if(titling())drawPreview(now);
   requestAnimationFrame(frame);
 }
+applySpot(spot);
 updateWave();
 requestAnimationFrame(t=>{last=t;frame(t);});
 }
