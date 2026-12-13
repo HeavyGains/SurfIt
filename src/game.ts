@@ -299,7 +299,17 @@ function updateWave(){
    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(sp,3));
    const stars=new THREE.Points(g,new THREE.PointsMaterial({color:0xeaf0ff,size:2.2,sizeAttenuation:false,fog:false,transparent:true,opacity:0.85,depthWrite:false}));
    stars.renderOrder=0;stars.frustumCulled=false;stars.visible=false;scene.add(stars);
-   spotHooks.push(sp2=>{stars.visible=sp2.id==='moon';});}
+   /* the moon: a big cratered disc in the open sky above the hills, with a soft halo */
+   const cv=document.createElement('canvas');cv.width=cv.height=256;const x=cv.getContext('2d')!;
+   const gr=x.createRadialGradient(110,100,20,128,128,124);gr.addColorStop(0,'#fbfcff');gr.addColorStop(1,'#d6deee');
+   x.fillStyle=gr;x.beginPath();x.arc(128,128,124,0,Math.PI*2);x.fill();
+   for(const [cx,cy,r,a] of [[90,80,26,.16],[160,110,18,.14],[120,170,30,.12],[180,170,14,.16],[70,150,12,.15],[150,60,10,.12],[105,125,9,.1]]){
+     x.fillStyle=`rgba(120,135,170,${a})`;x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.fill();}
+   const tex=new THREE.CanvasTexture(cv);
+   const moon=new THREE.Mesh(new THREE.CircleGeometry(26,48),new THREE.MeshBasicMaterial({map:tex,fog:false,transparent:true}));
+   const halo=new THREE.Mesh(new THREE.CircleGeometry(70,48),new THREE.MeshBasicMaterial({color:0x9fb6ff,fog:false,transparent:true,opacity:0.16,depthWrite:false}));
+   const mg=new THREE.Group();mg.add(halo);mg.add(moon);moon.position.z=0.5;mg.visible=false;scene.add(mg);
+   spotHooks.push(sp2=>{stars.visible=mg.visible=sp2.id==='moon';mg.position.copy(SUN).multiplyScalar(520);mg.lookAt(0,0,0);});}
   /* Midday Lagoon only: overwater bungalows on a walkway, a wooden pier, rocks and moored sailboats */
   const lagoon=new THREE.Group();lagoon.visible=false;scene.add(lagoon);
   spotHooks.push(sp=>{lagoon.visible=sp.id==='lagoon';});
