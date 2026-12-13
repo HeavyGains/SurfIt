@@ -306,6 +306,7 @@ function surfaceFrame(x,z,P,vx,vz,obj,outF?,outU?,outS?){
 
 /* ---------- obstacles ---------- */
 const UP=new THREE.Vector3(0,1,0);
+const _nf=new THREE.Vector3(),_nu=new THREE.Vector3(),_ns=new THREE.Vector3();
 const obstacles=[];
 const KINDS=['seal','turtle','buoy','fin','rider','seal','buoy'];
 const riderColors=[{board:0xffa3b8,stripe:0x3b2a5a,skin:0x8a5a3c,top:0x5ff0d6,bottom:0x3b2a5a,hair:0xf0c060},{board:0xfff27a,stripe:0xff6b4a,skin:0xd9a07a,top:0x6a5cff,bottom:0x1d2b3a,hair:0x5a2a14}];
@@ -319,12 +320,19 @@ function spawn(adv){
   else if(kind==='turtle'){o.mesh=makeTurtle();o.f=rnd(0.02,0.4);o.r=1.0;}
   else if(kind==='buoy'){o.mesh=makeBuoy();o.face=false;o.zo=rnd(0.1,1.2);o.r=0.9;}
   else if(kind==='fin'){o.mesh=makeFin();o.face=false;o.zo=rnd(0.3,2.2);o.r=0.9;o.rel=0.65;}
-  else{const s=makeSurfer(riderColors[Math.floor(Math.random()*2)]);o.mesh=s.root;o.sur=s;o.f=rnd(0.35,0.7);o.r=1.3;o.rel=0.45;}
+  else{const s=makeSurfer(riderColors[Math.floor(Math.random()*2)]);o.mesh=s.root;o.sur=s;o.f=rnd(0.35,0.7);o.r=1.3;o.rel=0.45;addNpcRig(s);}
   if(kind!=='rider'){o.face=false;o.z=z0-WAVE_V*tt*adv;o.x=x-OBS_V*tt*adv;}
   else{o.x=x-OBS_V*tt*adv*0.5+20;}
   o.mesh.scale.multiplyScalar(kind==='rider'?1:1.15);
   scene.add(o.mesh);obstacles.push(o);
 }
+/* NPC surfers use the same rigged models and surf motion as the player, a random one each, each at its own
+   point in the loop. Riders spawned before the models finish loading get theirs when they arrive. */
+let surferAssets:any=null;
+function addNpcRig(s:any){if(!surferAssets||s.rig)return;
+  s.rider.traverse(o=>{if((o as THREE.Mesh).isMesh)o.visible=false;});
+  const a=Math.random()<0.5?surferAssets.male:surferAssets.female;
+  s.rig=useClip(makeRig(a.scene,a.h),a.clip);s.rig.mixer.setTime(Math.random()*a.clip.duration);s.rider.add(s.rig.fig);}
 const boats=[];
 function spawnBoat(x){const m=makeBoat();scene.add(m);boats.push({mesh:m,x,zo:rnd(20,30),phase:Math.random()*6});}
 
@@ -579,6 +587,8 @@ function renderLauncher(){
    s.rider.traverse(o=>{if((o as THREE.Mesh).isMesh)o.visible=false;});
    s.rigs={male:useClip(makeRig(m.scene,1.8),ma.animations[0]),female:useClip(makeRig(f.scene,1.72),fa.animations[0])};
    for(const k in s.rigs)s.rider.add(s.rigs[k].fig);s.tuckW=0;}
+   surferAssets={male:{scene:m.scene,clip:ma.animations[0],h:1.8},female:{scene:f.scene,clip:fa.animations[0],h:1.72}};
+   for(const o of obstacles)if(o.sur)addNpcRig(o.sur);
    showSurfer();}).catch(e=>console.warn('surfer model',e));}
 function showSurfer(){for(const s of [player,pv] as any[]){if(!s.rigs)continue;
   for(const k in s.rigs)s.rigs[k].fig.visible=k===looks.surfer.id;s.rig=s.rigs[looks.surfer.id];}}
@@ -872,7 +882,11 @@ function step(dt){
     const oy=hgt(o.x,oz,OP);
     o.mesh.position.set(o.x,oy,oz);
     if(o.kind==='rider'){
-      surfaceFrame(o.x,oz,OP,V,-OP.w*0.12*1.6*Math.cos(T*1.6+o.phase),o.mesh);
+      surfaceFrame(o.x,oz,OP,V,-OP.w*0.12*1.6*Math.cos(T*1.6+o.phase),o.mesh,_nf,_nu,_ns);
+      /* on the rail like the player: board up tilted toward the sky */
+      _nu.lerp(UP,0.6).normalize();_ns.crossVectors(_nf,_nu).normalize();_nu.crossVectors(_ns,_nf);
+      _m.makeBasis(_nf,_nu,_ns);o.mesh.quaternion.setFromRotationMatrix(_m);
+      if(o.sur.rig)animateClip(o.sur.rig,dt,o.sur,0);
     }else if(o.kind==='fin'){
       o.mesh.rotation.set(0,Math.PI-Math.cos(T*1.3+o.phase)*0.6,0);o.mesh.position.y=Math.max(oy,-0.1)-0.15;
     }else{
