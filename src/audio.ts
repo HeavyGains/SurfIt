@@ -1,4 +1,6 @@
 import sunsetTrack from './assets/music/sunset.mp3?url';
+import lagoonTrack from './assets/music/lagoon.mp3?url';
+import moonTrack from './assets/music/moon.mp3?url';
 /* Sound: generated with Web Audio, starts on first touch. */
 export const SFX=(()=>{
   let ctx:AudioContext|null=null,master,roarG,roarF,brown,white,on=true;
@@ -72,7 +74,7 @@ export const SFX=(()=>{
       const n=S.root+24+pent[Math.floor(Math.random()*5)]+(Math.random()<0.3?-12:0);mNote(hz(n),t,sx*(Math.random()<0.4?3:1.6),0.09,'triangle',3000);}
   }
   /* recorded tracks per spot (ElevenLabs); spots without one keep the generated groove */
-  const TRACKS:Record<string,string>={sunset:sunsetTrack};
+  const TRACKS:Record<string,string>={sunset:sunsetTrack,lagoon:lagoonTrack,moon:moonTrack};
   const bufs:Record<string,Promise<AudioBuffer>>={};
   const VOLS=[0,0.35,0.7,1];let mVol=(()=>{const v=+(localStorage.getItem('surfit.musicvol.v1')??2);return v>=0&&v<=3?v:2;})(),mOut:GainNode|null=null;
   let tSrc:AudioBufferSourceNode|null=null,tGain:GainNode|null=null,genOn=false,tId='';
