@@ -1,3 +1,4 @@
+import sunsetTrack from './assets/music/sunset.mp3?url';
 /* Sound: generated with Web Audio, starts on first touch. */
 export const SFX=(()=>{
   let ctx:AudioContext|null=null,master,roarG,roarF,brown,white,on=true;
@@ -68,13 +69,29 @@ export const SFX=(()=>{
     if(i%2===0&&Math.random()<S.lead*(i%4===0?1:0.5)){const pent=S.pad?[0,3,5,7,10]:[0,2,4,7,9];
       const n=S.root+24+pent[Math.floor(Math.random()*5)]+(Math.random()<0.3?-12:0);mNote(hz(n),t,sx*(Math.random()<0.4?3:1.6),0.09,'triangle',3000);}
   }
-  function tick(){if(!ctx||!mBus)return;const ahead=ctx.currentTime+0.15;
+  /* recorded tracks per spot (ElevenLabs); spots without one keep the generated groove */
+  const TRACKS:Record<string,string>={sunset:sunsetTrack};
+  const bufs:Record<string,Promise<AudioBuffer>>={};
+  let tSrc:AudioBufferSourceNode|null=null,tGain:GainNode|null=null,genOn=false,tId='';
+  function loadTrack(id:string){
+    if(!bufs[id]){const u=TRACKS[id];
+      const bytes=u.startsWith('data:')?Promise.resolve(Uint8Array.from(atob(u.slice(u.indexOf(',')+1)),c=>c.charCodeAt(0)).buffer):fetch(u).then(r=>r.arrayBuffer());
+      bufs[id]=bytes.then(b=>new Promise<AudioBuffer>((ok,no)=>ctx!.decodeAudioData(b,ok,no)));}
+    return bufs[id];}
+  function tick(){if(!ctx||!mBus||!genOn)return;const ahead=ctx.currentTime+0.15;
     while(nextT<ahead){playStep(step,Math.max(nextT,ctx.currentTime));nextT+=60/style.bpm/4;step=(step+1)%64;}}
   function music(id:string){want=id;if(!ctx)return;
+    if(tSrc&&tId===id)return;  /* same spot picked again: keep the song going */
     if(!mBus){mBus=ctx.createGain();mBus.gain.value=0.0001;mF=ctx.createBiquadFilter();mF.type='lowpass';mF.frequency.value=12000;
       mBus.connect(mF);mF.connect(master);nextT=ctx.currentTime+0.1;timer=setInterval(tick,40);}
     const t=ctx.currentTime;mBus.gain.cancelScheduledValues(t);mBus.gain.setTargetAtTime(0.0001,t,0.15);
-    setTimeout(()=>{style=STYLES[want]||STYLES.sunset;step=0;nextT=ctx!.currentTime+0.05;mBus!.gain.setTargetAtTime(0.32,ctx!.currentTime,0.6);},450);}
+    if(tSrc&&tGain){const s=tSrc,g=tGain;g.gain.cancelScheduledValues(t);g.gain.setTargetAtTime(0.0001,t,0.2);setTimeout(()=>{try{s.stop();}catch(e){}s.disconnect();g.disconnect();},1200);tSrc=null;tGain=null;}
+    if(TRACKS[id]){genOn=false;
+      loadTrack(id).then(buf=>{if(want!==id||!ctx||tSrc)return;
+        const s=ctx.createBufferSource();s.buffer=buf;s.loop=true;const g=ctx.createGain();g.gain.value=0.0001;
+        s.connect(g);g.connect(mF!);s.start();g.gain.setTargetAtTime(0.6,ctx.currentTime,0.5);tSrc=s;tGain=g;tId=id;}).catch(()=>{});
+      return;}
+    setTimeout(()=>{if(want!==id)return;genOn=true;style=STYLES[want]||STYLES.sunset;step=0;nextT=ctx!.currentTime+0.05;mBus!.gain.setTargetAtTime(0.6,ctx!.currentTime,0.6);},450);}
   const chime=lv=>[0,4,7,12].forEach((st,i)=>tone(523.25*Math.pow(2,(st+Math.min(lv,7)*2)/12),0.32,0.12,'triangle',i*0.07));
   return{
     init,
