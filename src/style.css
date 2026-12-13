@@ -186,3 +186,7 @@ body.titling .hud{opacity:0;pointer-events:none}
 .swatches.boards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .card .swatches.boards button.swatch{width:100%;height:30px;border-radius:15px 40% 40% 15px / 15px 50% 50% 15px}
 .prow[hidden],.swatches[hidden]{display:none}
+.crow{display:flex;align-items:center;gap:10px;margin:2px 0 4px}
+.crow .plabel{width:52px}
+.swatches.dots{gap:8px;margin:0}
+.card .swatches.dots button.swatch{width:30px;height:30px;border-radius:50%}
