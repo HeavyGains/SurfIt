@@ -323,10 +323,20 @@ function updateWave(){
     r.position.set(q.p.x,rnd(-0.4,0.3)*sz,q.p.z);r.rotation.set(rnd(0,3),rnd(0,3),rnd(0,3));lagoon.add(r);}
   /* moored sailboats */
   for(const [u,d,c] of [[0.42,-40,0xff6b4a],[0.56,-70,0xffd24a],[0.62,-45,0x2f9ad0],[0.86,-60,0xffffff]] as [number,number,number][]){
-    const q=at(u,d);const b=new THREE.Group();b.position.set(q.p.x,0,q.p.z);b.rotation.y=rnd(0,6.28);b.scale.setScalar(2.2);lagoon.add(b);
-    const hull=new THREE.Mesh(new THREE.CylinderGeometry(1.1,0.7,5.5,6,1),mat(0xfaf3e8));hull.rotation.z=Math.PI/2;hull.scale.z=0.55;hull.position.y=0.3;b.add(hull);
-    box(0.2,7,0.2,wood2,0,4,0,b);
-    const sail=new THREE.Mesh(new THREE.ConeGeometry(2.1,6,3),mat(c));sail.scale.z=0.12;sail.position.set(-0.9,4.3,0);b.add(sail);}
+    const q=at(u,d);const b=new THREE.Group();b.position.set(q.p.x,0,q.p.z);b.rotation.y=rnd(-0.5,0.5)+(Math.random()<0.5?Math.PI:0);b.scale.setScalar(2.2);lagoon.add(b);  /* sails broadside to the camera */
+    /* hull: a pointed top-view outline extruded down, its bottom pulled in to a keel line */
+    const sh=new THREE.Shape();sh.moveTo(-2.6,-0.85);sh.lineTo(0.6,-1.0);sh.quadraticCurveTo(2.2,-0.8,3.0,0);sh.quadraticCurveTo(2.2,0.8,0.6,1.0);sh.lineTo(-2.6,0.85);sh.closePath();
+    const hg=new THREE.ExtrudeGeometry(sh,{depth:1.1,bevelEnabled:false});hg.rotateX(Math.PI/2);
+    {const hp=hg.attributes.position as THREE.BufferAttribute;for(let k=0;k<hp.count;k++)if(hp.getY(k)<-0.5){hp.setZ(k,hp.getZ(k)*0.35);hp.setX(k,hp.getX(k)*0.9);}hg.computeVertexNormals();}
+    const hull=new THREE.Mesh(hg,mat(c===0xffffff?0x2f6fa0:0xfaf3e8));hull.position.y=0.75;b.add(hull);
+    box(5.2,0.12,1.7,wood,-0.1,0.8,0,b);                                  /* deck */
+    box(1.4,0.5,1.0,mat(0xfaf3e8),-0.9,1.1,0,b);                          /* little cabin */
+    box(0.16,7.5,0.16,wood2,0.4,4.5,0,b);                                 /* mast */
+    box(3.2,0.12,0.12,wood2,-1.2,1.6,0,b);                                /* boom */
+    const tri=(pts:number[][],m:THREE.Material)=>{const g2=new THREE.BufferGeometry();g2.setAttribute('position',new THREE.Float32BufferAttribute(pts.flat(),3));g2.computeVertexNormals();
+      const me=new THREE.Mesh(g2,m);b.add(me);return me;};
+    tri([[0.35,1.75,0.05],[0.35,8.0,0.05],[-2.75,1.75,0.05]],new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide}));   /* mainsail */
+    tri([[0.5,7.4,0],[0.5,1.3,0],[2.8,1.1,0]],new THREE.MeshLambertMaterial({color:0xffffff,side:THREE.DoubleSide}));}  /* jib */
 }
 
 /* ---------- player ---------- */
