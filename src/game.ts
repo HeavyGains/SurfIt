@@ -359,6 +359,8 @@ function Particles(N,size,opacity,color,tex?){
   };
 }
 const spray=Particles(1400,0.4,0.95,0xfff6ee,chipTex);
+/* fine fizz where the board cuts the water: rail spray off the tail and foam at the nose */
+const fizz=Particles(1600,0.26,0.85,0xffffff,chipTex);let fizzAcc=0;
 const mist=Particles(200,2.2,0.22,0xffe9dc);
 
 /* ---------- wake trail ---------- */
@@ -381,10 +383,10 @@ function updateTrail(dt,push){
   for(let i=0;i<TN;i++){
     const p=trail[i]||trail[trail.length-1];
     if(!p){al[i*2]=al[i*2+1]=0;continue;}
-    const y=hgt(p.x,p.z,params(p.x,_PL))+0.09;const hw=0.16+p.age*0.55;
+    const y=hgt(p.x,p.z,params(p.x,_PL))+0.09;const hw=0.22+p.age*0.6;
     pos[i*6]=p.x+p.sx*hw;pos[i*6+1]=y;pos[i*6+2]=p.z+p.sz*hw;
     pos[i*6+3]=p.x-p.sx*hw;pos[i*6+4]=y;pos[i*6+5]=p.z-p.sz*hw;
-    const a=(i<trail.length&&!p.gap)?Math.max(0,0.55*(1-p.age/1.35)):0;al[i*2]=al[i*2+1]=a;
+    const a=(i<trail.length&&!p.gap)?Math.max(0,0.72*(1-p.age/1.5)):0;al[i*2]=al[i*2+1]=a;
   }
   trGeo.attributes.position.needsUpdate=true;trGeo.attributes.alpha.needsUpdate=true;
 }
@@ -968,6 +970,20 @@ function step(dt){
   spray.update(dt,9,V*0.15);
   mist.update(dt,-0.2,V*0.3);
 
+  /* the board slicing the water: a fan of spray peeling off the tail rail (more when carving hard), foam
+     pushed aside at the nose, and a gentle fizz beside the rails while paddling in */
+  fizz.update(dt,7,V*0.15);
+  if(!pl.air&&!(pl.wipe>0)&&!pl.kick){const t=pl.pos,f=pl.fwd,sd=pl.side,turn=Math.min(1,Math.abs(pl.vf)),pad=G.phase==='paddle';
+    fizzAcc+=dt*(pad?24:130+150*turn);
+    while(fizzAcc>=1){fizzAcc--;
+      if(pad){const s=Math.random()<0.5?-1:1;fizz.emit(t.x+f.x*rnd(-0.6,0.5)+sd.x*s*0.3,t.y+0.04,t.z+f.z*rnd(-0.6,0.5)+sd.z*s*0.3,-f.x*rnd(0.5,1.5)+sd.x*s*rnd(0.2,0.8),rnd(0.3,0.9),-f.z*rnd(0.5,1.5)+sd.z*s*rnd(0.2,0.8),rnd(0.25,0.45));continue;}
+      if(Math.random()<0.72){/* tail rail spray: back and up, flung outward on the side the board leans away from */
+        const s=Math.random()<0.75?-Math.sign(pl.lean||1):Math.sign(pl.lean||1),k=rnd(0.6,1)*(0.6+0.9*turn);
+        const ox=-0.55+rnd(-0.15,0.15);fizz.emit(t.x+f.x*ox+sd.x*s*0.24,t.y+0.06,t.z+f.z*ox+sd.z*s*0.24,
+          -f.x*rnd(3,6)*k+sd.x*s*rnd(0.8,2.4)*k,rnd(1.2,3.2)*k,-f.z*rnd(3,6)*k+sd.z*s*rnd(0.8,2.4)*k,rnd(0.25,0.5));}
+      else{/* nose: low foam pushed out to both sides */
+        const s=Math.random()<0.5?-1:1,ox=0.45+rnd(-0.1,0.15);fizz.emit(t.x+f.x*ox+sd.x*s*0.15,t.y+0.03,t.z+f.z*ox+sd.z*s*0.15,
+          -f.x*rnd(0.5,1.5)+sd.x*s*rnd(1,2.2),rnd(0.4,1.1),-f.z*rnd(0.5,1.5)+sd.z*s*rnd(1,2.2),rnd(0.2,0.4));}}}
   /* wake */
   updateTrail(dt,{x:pl.pos.x-pl.fwd.x*0.9,z:pl.pos.z-pl.fwd.z*0.9,sx:pl.side.x,sz:pl.side.z,gap:pl.air||pl.wipe>0});
 
