@@ -4,7 +4,8 @@ import { SFX } from './audio';
 import { clamp, lerp, sstep, rnd, $, fmt } from './util';
 import { pickGoals, checkGoals, finishGoals } from './goals';
 import { recordRun, loadProgress } from './progress';
-import { SURFERS, loadLooks, saveLooks } from './looks';
+import { SURFERS, SKINS, HAIRS, SHORTS, TOPS, loadLooks, saveLooks } from './looks';
+import { makeRecolor } from './recolor';
 import { BOARDS, boardCanvas, boardTexture } from './boards';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import maleUrl from './assets/surfer-male.glb?url';
@@ -562,21 +563,26 @@ function drawPreview(now:number){
     animateClip((pv as any).rig,d,pv,tk?1:0);}pvLast=now;
   pvR.render(pvScene,pvCam);
 }
+/* one live-recoloured texture per surfer model, shared by the player and the launcher preview */
+const recolors:Record<string,ReturnType<typeof makeRecolor>>={};
 function applyLooks(){for(const m of [player.mats,pv.mats]){
   m.top.color.setHex(looks.surfer.top);m.bottom.color.setHex(looks.surfer.bottom);m.skin.color.setHex(looks.surfer.skin);m.hair.color.setHex(looks.surfer.hair);
-  m.board.map=boardTexture(looks.board);m.stripe.color.setHex(looks.board.fin);}}
+  m.board.map=boardTexture(looks.board);m.stripe.color.setHex(looks.board.fin);}
+  for(const k in recolors)recolors[k].apply({skin:looks.skin.c,hair:looks.hair.c,bottom:looks.shorts.c,top:looks.top.c});}
 const hex=(n:number)=>'#'+n.toString(16).padStart(6,'0');
 function picker(host:HTMLElement,items:any[],pick:(it:any)=>void,paint:(it:any)=>string){
   host.replaceChildren(...items.map(it=>{const b=document.createElement('button');b.type='button';b.className='swatch';
     b.style.background=paint(it);b.setAttribute('aria-label',it.name);b.title=it.name;
-    b.addEventListener('click',()=>{pick(it);saveLooks(looks.surfer.id,looks.board.id);applyLooks();renderLauncher();});return b;}));
+    b.addEventListener('click',()=>{pick(it);saveLooks(looks);applyLooks();renderLauncher();});return b;}));
 }
 function renderLauncher(){
   const p=loadProgress();$('tBest').hidden=p.waves===0;
   $('tBestScore').textContent=fmt(p.bestScore);$('tStars').textContent=String(p.totalStars);
-  $('tSurferName').textContent=looks.surfer.name;$('tBoardName').textContent=looks.board.name;
+  $('tSurferName').textContent=looks.surfer.name;$('tTopRow').hidden=looks.surfer.id!=='female';$('tBoardName').textContent=looks.board.name;
   [['tSurfers',SURFERS,looks.surfer.id],['tBoards',BOARDS,looks.board.id]].forEach(([id,list,cur]:any)=>
     [...$(id).children].forEach((b,i)=>b.setAttribute('aria-pressed',String(list[i].id===cur))));
+  [['tSkin',SKINS,looks.skin],['tHair',HAIRS,looks.hair],['tShorts',SHORTS,looks.shorts],['tTop',TOPS,looks.top]].forEach(([id,list,cur]:any)=>
+    [...$(id).children].forEach((b,i)=>b.setAttribute('aria-pressed',String(list[i]===cur))));
 }
 /* modelled surfer: load once, then swap it onto the player and the launcher preview */
 {const ld=new GLTFLoader();
@@ -593,15 +599,20 @@ function renderLauncher(){
  Promise.all([maleUrl,surfClipUrl,femaleUrl,surfClipFUrl].map(get)).then(([m,ma,f,fa])=>{for(const s of [player,pv] as any[]){
    s.rider.traverse(o=>{if((o as THREE.Mesh).isMesh)o.visible=false;});
    s.rigs={male:useClip(makeRig(m.scene,1.8),ma.animations[0]),female:useClip(makeRig(f.scene,1.72),fa.animations[0])};
+   for(const k in s.rigs)s.rigs[k].fig.traverse((o:any)=>{if(!o.isMesh||!o.material.map)return;
+     if(!recolors[k])try{recolors[k]=makeRecolor(o.material.map);}catch(e){console.warn('recolor',e);return;}
+     o.material.map=recolors[k].tex;o.material.needsUpdate=true;});
    for(const k in s.rigs)s.rider.add(s.rigs[k].fig);s.tuckW=0;}
    surferAssets={male:{scene:m.scene,clip:ma.animations[0],h:1.8},female:{scene:f.scene,clip:fa.animations[0],h:1.72}};
    for(const o of obstacles)if(o.sur)addNpcRig(o.sur);
-   showSurfer();}).catch(e=>console.warn('surfer model',e));}
+   applyLooks();showSurfer();}).catch(e=>console.warn('surfer model',e));}
 function showSurfer(){for(const s of [player,pv] as any[]){if(!s.rigs)continue;
   for(const k in s.rigs)s.rigs[k].fig.visible=k===looks.surfer.id;s.rig=s.rigs[looks.surfer.id];}}
 picker($('tSurfers'),SURFERS,it=>{looks.surfer=it;showSurfer();},it=>`center/cover url(${it.id==='female'?faceFemale:faceMale})`);
 picker($('tBoards'),BOARDS,it=>looks.board=it,it=>`center/cover url(${boardCanvas(it).toDataURL()})`);
 $('tBoards').classList.add('boards');
+const dot=(it:any)=>hex(it.show);
+picker($('tSkin'),SKINS,it=>looks.skin=it,dot);picker($('tHair'),HAIRS,it=>looks.hair=it,dot);picker($('tShorts'),SHORTS,it=>looks.shorts=it,dot);picker($('tTop'),TOPS,it=>looks.top=it,dot);
 renderLauncher();
 /* end card -> back to the launcher to change looks; the demo takes over behind it */
 $('menu').addEventListener('click',()=>{el.card.hidden=true;G.demo=true;resetRun(true);titleEl.hidden=false;document.body.classList.add('titling');renderLauncher();});

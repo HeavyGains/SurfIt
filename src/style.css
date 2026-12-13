@@ -186,3 +186,30 @@ body.titling .hud{opacity:0;pointer-events:none}
 .swatches.boards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .card .swatches.boards button.swatch{width:100%;height:30px;border-radius:15px 40% 40% 15px / 15px 50% 50% 15px}
 .prow[hidden],.swatches[hidden]{display:none}
+.crow{display:flex;align-items:center;gap:10px;margin:2px 0 4px}
+.crow .plabel{width:52px}
+.crow[hidden]{display:none}
+.swatches.dots{gap:8px;margin:0}
+.card .swatches.dots button.swatch{width:30px;height:30px;border-radius:50%}
+/* cards scroll when they don't fit (the launcher grew with the colour rows); the page itself never scrolls */
+.card{overflow-y:auto;place-items:safe center;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-top:max(10px,env(safe-area-inset-top,0px));padding-bottom:max(10px,env(safe-area-inset-bottom,0px))}
+/* compact launcher: everything, Play included, fits one phone screen */
+.card.title .box{gap:8px;padding:14px 14px 14px}
+.card.title .logo{font-size:44px}
+.card.title .label{margin-top:-6px}
+.card.title .preview{height:110px;margin:-4px 0 -6px}
+.card.title .pick{gap:5px;padding:8px 10px 10px}
+.crow{margin:0}
+.crow .plabel{width:50px;flex:none}
+.crow .pname{margin-left:auto;font-size:12px}
+.card .swatches.faces{gap:8px;margin:0}
+.card .swatches.faces button.swatch{width:34px;height:34px}
+.card .swatches.dots{gap:6px}
+.card .swatches.dots button.swatch{width:26px;height:26px}
+.card .swatches.boards{gap:6px;margin:0}
+.card .swatches.boards button.swatch{height:24px}
+.card.title button#play{padding:12px 18px}
+.card.title button.ghost{font-size:15px;padding:8px 14px}
+@media (orientation:portrait) and (max-height:620px){.card.title .preview{height:78px}.card.title .logo{font-size:36px}}
+/* the box width includes its padding, so on narrow phones it never overflows the card and slides off-centre */
+.card .box{box-sizing:border-box}
