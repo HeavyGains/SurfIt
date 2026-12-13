@@ -114,7 +114,17 @@ export function makeSurfer(o){
     sF:armF,eF:foreF,wF:armF.userData.wrist,sB:armB,eB:foreB,wB:armB.userData.wrist};
   return {root,spin,rider,upper,armF,armB,foreF,foreB,head,mats,joints};
 }
+/* Tripo seal model (set once it loads); makeSeal uses it, else the shape-built seal below */
+let sealModel:THREE.Object3D|null=null;
+export function setSealModel(scene:THREE.Object3D){
+  scene.traverse(o=>{const m=o as THREE.Mesh;if(!m.isMesh)return;const map=(m.material as THREE.MeshStandardMaterial).map;
+    if(map)map.encoding=THREE.LinearEncoding;m.material=mat(0xffffff,{map,flatShading:false,shininess:20});});
+  /* the model sits upright, belly toward +x, 1 unit tall: lay it on its belly with the head toward +x and a little raised */
+  const fig=new THREE.Group();scene.rotation.z=-1.12;scene.scale.setScalar(1.75);scene.position.set(-0.95,0.3,0);fig.add(scene);
+  sealModel=fig;
+}
 export function makeSeal(){
+  if(sealModel){const g=new THREE.Group();g.add(sealModel.clone(true));return g;}
   const g=new THREE.Group();const m=mat(0x3a3f4c),m2=mat(0x52586a);
   const b=new THREE.Mesh(new THREE.IcosahedronGeometry(0.5,0),m);b.scale.set(1.7,0.55,0.7);g.add(b);
   const h=new THREE.Mesh(new THREE.IcosahedronGeometry(0.26,0),m2);h.position.set(0.85,0.28,0);g.add(h);

@@ -12,8 +12,9 @@ import femaleUrl from './assets/surfer-female.glb?url';
 import { faceMale, faceFemale } from './faces';
 import { makeRig, useClip, animateClip } from './rig';
 import surfClipUrl from './assets/anim-surf.glb?url';
+import sealUrl from './assets/seal.glb?url';
 import surfClipFUrl from './assets/anim-surf-female.glb?url';
-import { mat, makeSurfer, makeSeal, makeTurtle, makeBuoy, makeFin, makeBoat } from './models';
+import { mat, makeSurfer, makeSeal, setSealModel, makeTurtle, makeBuoy, makeFin, makeBoat } from './models';
 
 export function startGame(): void {
 /* ---------- renderer / scene ---------- */
@@ -582,6 +583,7 @@ function renderLauncher(){
  ld.register((parser:any)=>{parser.textureLoader=new THREE.TextureLoader(parser.options.manager);return {name:'imgTextures'} as any;});
  /* an inlined data: URL is decoded here rather than fetched, because some hosts (the phone preview) block fetching it */
  const get=(u:string)=>u.startsWith('data:')?Promise.resolve(Uint8Array.from(atob(u.slice(u.indexOf(',')+1)),c=>c.charCodeAt(0)).buffer).then(b=>ld.parseAsync(b,'')):ld.loadAsync(u);
+ get(sealUrl).then(g=>setSealModel(g.scene)).catch(e=>console.warn('seal model',e));
  /* both surfers load; each surfer object carries both rigs and shows the one picked on the launcher */
  Promise.all([maleUrl,surfClipUrl,femaleUrl,surfClipFUrl].map(get)).then(([m,ma,f,fa])=>{for(const s of [player,pv] as any[]){
    s.rider.traverse(o=>{if((o as THREE.Mesh).isMesh)o.visible=false;});
