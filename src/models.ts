@@ -120,7 +120,13 @@ export function setSealModel(scene:THREE.Object3D){
   scene.traverse(o=>{const m=o as THREE.Mesh;if(!m.isMesh)return;const map=(m.material as THREE.MeshStandardMaterial).map;
     if(map)map.encoding=THREE.LinearEncoding;m.material=mat(0xffffff,{map,flatShading:false,shininess:20});});
   /* the model sits upright, belly toward +x, 1 unit tall: lay it on its belly with the head toward +x and a little raised */
-  const fig=new THREE.Group();scene.rotation.z=-1.12;scene.scale.setScalar(1.75);scene.position.set(-0.95,0.3,0);fig.add(scene);
+  const fig=new THREE.Group();scene.rotation.z=-0.9;scene.scale.setScalar(1.45);fig.add(scene);
+  /* swimming low: centre it along the body and sink the belly so only the head, back and tail flippers clear the water */
+  fig.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(scene);
+  scene.position.set(-(b.min.x+b.max.x)/2,-0.85-b.min.y,-(b.min.z+b.max.z)/2);
+  /* a soft white ripple ring at the waterline so it reads as swimming, not floating */
+  const ring=new THREE.Mesh(new THREE.RingGeometry(0.42,0.54,24),new THREE.MeshBasicMaterial({color:0xeafff8,transparent:true,opacity:0.3,depthWrite:false}));
+  ring.rotation.x=-Math.PI/2;ring.scale.set(1.55,0.9,1);ring.position.y=0.1;fig.add(ring);
   sealModel=fig;
 }
 export function makeSeal(){
