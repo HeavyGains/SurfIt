@@ -13,8 +13,9 @@ import { faceMale, faceFemale } from './faces';
 import { makeRig, useClip, animateClip } from './rig';
 import surfClipUrl from './assets/anim-surf.glb?url';
 import sealUrl from './assets/seal.glb?url';
+import turtleUrl from './assets/turtle.glb?url';
 import surfClipFUrl from './assets/anim-surf-female.glb?url';
-import { mat, makeSurfer, makeSeal, setSealModel, makeTurtle, makeBuoy, makeFin, makeBoat } from './models';
+import { mat, makeSurfer, makeSeal, setSealModel, setTurtleModel, makeTurtle, makeBuoy, makeFin, makeBoat } from './models';
 
 export function startGame(): void {
 /* ---------- renderer / scene ---------- */
@@ -586,6 +587,8 @@ function renderLauncher(){
  get(sealUrl).then(g=>{setSealModel(g.scene);
    /* seals already in the water swap to the model too */
    for(const o of obstacles)if(o.kind==='seal'){const m=makeSeal();m.scale.copy(o.mesh.scale);scene.remove(o.mesh);o.mesh=m;scene.add(m);}}).catch(e=>console.warn('seal model',e));
+ get(turtleUrl).then(g=>{setTurtleModel(g.scene);
+   for(const o of obstacles)if(o.kind==='turtle'){const m=makeTurtle();m.scale.copy(o.mesh.scale);scene.remove(o.mesh);o.mesh=m;scene.add(m);}}).catch(e=>console.warn('turtle model',e));
  /* both surfers load; each surfer object carries both rigs and shows the one picked on the launcher */
  Promise.all([maleUrl,surfClipUrl,femaleUrl,surfClipFUrl].map(get)).then(([m,ma,f,fa])=>{for(const s of [player,pv] as any[]){
    s.rider.traverse(o=>{if((o as THREE.Mesh).isMesh)o.visible=false;});
@@ -896,7 +899,7 @@ function step(dt){
     }else{
       const e=0.25,dz=(hgt(o.x,oz+e,OP)-hgt(o.x,oz-e,OP))/(2*e);
       _a.set(0,1,-dz).normalize();o.mesh.quaternion.setFromUnitVectors(UP,_a);o.mesh.rotateY(o.yaw+Math.sin(T*0.8+o.phase)*0.2);
-      o.mesh.position.y+=(o.kind==='buoy'?Math.sin(T*2+o.phase)*0.12-0.25:o.kind==='seal'?Math.sin(T*1.7+o.phase)*0.06-0.04:0.05);
+      o.mesh.position.y+=(o.kind==='buoy'?Math.sin(T*2+o.phase)*0.12-0.25:o.kind==='seal'||o.kind==='turtle'?Math.sin(T*1.7+o.phase)*0.06-0.04:0.05);
       if(o.kind==='turtle')o.mesh.userData.flip.forEach((f,k)=>f.rotation.x=Math.sin(T*4+k)*0.5);
       if(o.kind==='buoy')o.mesh.userData.light.visible=Math.sin(T*5+o.phase)>0;
     }
