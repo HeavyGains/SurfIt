@@ -97,14 +97,14 @@ export function poseRig(r:Rig,t:Targets){
    turns, copied from the shape-built surfer's upper body and arms), and when tucking it blends toward the
    joint-target crouch above. Clip space: feet along x with the left (front) foot toward +x, chest toward +z,
    the same as the board. */
-export type ClipRig=Rig&{mixer:THREE.AnimationMixer,base:THREE.Vector3,saved:Map<THREE.Bone,THREE.Quaternion>};
+export type ClipRig=Rig&{sc?:number,mixer:THREE.AnimationMixer,base:THREE.Vector3,saved:Map<THREE.Bone,THREE.Quaternion>};
 
 export function useClip(r:Rig,clip:THREE.AnimationClip):ClipRig{
   const c=r as ClipRig;
   c.fig.position.set(-0.12,0.03,-0.12);c.base=c.fig.position.clone();
   c.mixer=new THREE.AnimationMixer(c.fig);c.mixer.clipAction(clip).play();
   c.saved=new Map();for(const n in c.rest)c.saved.set(c.rest[n].bone,Q());
-  c.saved.set(c.bones.Spine,Q());
+  c.saved.set(c.bones.Spine,Q());c.saved.set(c.bones.Spine1,Q());
   return c;
 }
 /* turn a bone by a rotation given in the frame of `frame` (e.g. the rider) */
@@ -115,15 +115,47 @@ function turnIn(bone:THREE.Bone,frame:THREE.Object3D,q:THREE.Quaternion){
 }
 const _id=new THREE.Quaternion();
 export function animateClip(c:ClipRig,dt:number,s:any,tuck:number){
+  /* the game squashes the rider group to crouch the hidden stand-in; undo that on the model, which crouches with its bones */
+  if(c.sc===undefined)c.sc=c.fig.scale.x;c.fig.scale.set(c.sc,c.sc/Math.max(0.3,s.rider.scale.y),c.sc);
   c.mixer.update(dt);c.fig.position.copy(c.base);c.fig.updateMatrixWorld(true);
   if(tuck>0.01){
     for(const [b,q] of c.saved)q.copy(b.quaternion);
-    poseRig(c,s.joints);
+    const hp0=c.bones.Hips.position.clone();
+    tuckPose(c,s.rider);
     for(const [b,q] of c.saved)b.quaternion.slerpQuaternions(q,b.quaternion.clone(),tuck);
-    c.fig.position.lerpVectors(c.base,c.fig.position.clone(),tuck);c.fig.updateMatrixWorld(true);
+    c.bones.Hips.position.lerpVectors(hp0,c.bones.Hips.position.clone(),tuck);c.fig.updateMatrixWorld(true);
   }
   const k=1-tuck;if(k<0.01)return;
   turnIn(c.bones.Spine,s.rider,_q.copy(_id).slerp(s.upper.quaternion,k));
   turnIn(c.bones.LeftArm,s.rider,_q.copy(_id).slerp(s.armF.quaternion,0.5*k));
   turnIn(c.bones.RightArm,s.rider,_q.copy(_id).slerp(s.armB.quaternion,0.5*k));
+}
+
+/* Barrel tuck, built on top of the clip pose: feet stay planted, hips drop, legs fold with two-bone IK (knees
+   toward the chest side), chest folds over the front knee with the head kept up, front hand reaches toward the
+   nose and the back hand trails low toward the wave. Directions are in the rider's frame: x nose, y up, z chest. */
+const BONES_LEG:[string,string,string][]=[['LeftUpLeg','LeftLeg','LeftFoot'],['RightUpLeg','RightLeg','RightFoot']];
+function tuckPose(c:ClipRig,rider:THREE.Object3D){
+  const rq=rider.getWorldQuaternion(Q()),R=(x:number,y:number,z:number)=>V().set(x,y,z).applyQuaternion(rq);
+  const wpos=(n:string)=>c.bones[n].getWorldPosition(V());
+  const feet=BONES_LEG.map(([u,l,f])=>({ankle:wpos(f),fq:c.bones[f].getWorldQuaternion(Q()),
+    l1:wpos(u).distanceTo(wpos(l)),l2:wpos(l).distanceTo(wpos(f))}));
+  /* drop and push the hips back a little */
+  const H=c.bones.Hips,hw=H.getWorldPosition(V());const legLen=feet[0].l1+feet[0].l2;
+  hw.add(R(-0.03,-0.26*legLen,-0.06*legLen));H.position.copy(H.parent!.worldToLocal(hw));H.updateMatrixWorld(true);
+  /* fold the chest forward over the front knee, head back up */
+  turnIn(c.bones.Spine,rider,Q().setFromEuler(new THREE.Euler(0.4,0.15,-0.2)));
+  turnIn(c.bones.Spine1,rider,Q().setFromEuler(new THREE.Euler(0.2,0,-0.1)));
+  turnIn(c.bones.Neck,rider,Q().setFromEuler(new THREE.Euler(-0.7,0,0.25)));
+  /* legs: two-bone IK to the planted ankles */
+  BONES_LEG.forEach(([u,l,f],i)=>{const ft=feet[i];const hip=wpos(u);
+    const d=ft.ankle.clone().sub(hip);const len=Math.min(d.length(),ft.l1+ft.l2-1e-3);const dir=d.normalize();
+    const a=(ft.l1*ft.l1-ft.l2*ft.l2+len*len)/(2*len),h=Math.sqrt(Math.max(0,ft.l1*ft.l1-a*a));
+    const hint=R(i?0.25:0.1,0,1);hint.addScaledVector(dir,-hint.dot(dir)).normalize();
+    const knee=hip.clone().addScaledVector(dir,a).addScaledVector(hint,h);
+    aim(c,u,knee.clone().sub(hip),hint);aim(c,l,ft.ankle.clone().sub(knee),null);
+    const fb=c.bones[f];fb.quaternion.copy(fb.parent!.getWorldQuaternion(Q()).invert().multiply(ft.fq));fb.updateMatrixWorld(true);});
+  /* arms */
+  aim(c,'LeftArm',R(0.75,-0.45,0.5),null);aim(c,'LeftForeArm',R(0.85,-0.35,0.2),null);
+  aim(c,'RightArm',R(-0.3,-0.85,0.45),null);aim(c,'RightForeArm',R(-0.15,-0.9,0.35),null);
 }

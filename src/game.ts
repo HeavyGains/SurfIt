@@ -547,7 +547,9 @@ function drawPreview(now:number){
   pv.armF.rotation.z=0.12*a+0.15*c;pv.armB.rotation.z=0.12*b-0.12*c;pv.armF.rotation.x=0.1*b;pv.armB.rotation.x=-0.1*a;
   pv.foreF.rotation.z=0.15+0.15*Math.sin(t*2.3+0.7);pv.foreB.rotation.z=-0.2-0.15*Math.sin(t*2.3+2.9);
   pv.upper.rotation.y=0.12*c;pv.rider.scale.y=0.94+0.04*Math.sin(t*2.3+1);
-  if((pv as any).rig){const d=pvLast?Math.min(0.05,(now-pvLast)/1000):0;animateClip((pv as any).rig,d,pv,0);}pvLast=now;
+  if((pv as any).rig){const d=pvLast?Math.min(0.05,(now-pvLast)/1000):0;/* test hook: window.__TUCK=1 shows the in-ride tuck on the launcher card */
+    const tk=(window as any).__TUCK;if(tk){pv.upper.rotation.set(0,0,-0.6);pv.rider.scale.y=0.66;pv.armF.rotation.set(0.6,0,-0.9);pv.armB.rotation.set(-0.5,0,0.9);pv.foreF.rotation.z=1.1;pv.foreB.rotation.z=-1.1;}
+    animateClip((pv as any).rig,d,pv,tk?1:0);}pvLast=now;
   pvR.render(pvScene,pvCam);
 }
 function applyLooks(){for(const m of [player.mats,pv.mats]){
@@ -754,6 +756,11 @@ function step(dt){
     z=P.w*(1-pl.f);y=hgt(x,z,P);
     if(pl.kickK>0.002){z=lerp(z,-3.4,pl.kickK);y=hgt(x,z,P)+1.1*Math.sin(Math.PI*pl.kickK);}
     surfaceFrame(x,z,P,V,-P.w*pl.vf*0.9,player.root,pl.fwd,pl.up,pl.side);
+    /* the board rides on its inside rail, not flat on the face: tilt its up toward the sky so the surfer
+       stands up out of the wave and faces the camera. Trimming sits most level; hard carves roll back toward the face. */
+    {const lvl=0.72-0.3*Math.min(1,Math.abs(pl.vf));
+     pl.up.lerp(UP,lvl).normalize();pl.side.crossVectors(pl.fwd,pl.up).normalize();pl.up.crossVectors(pl.side,pl.fwd);
+     _m.makeBasis(pl.fwd,pl.up,pl.side);player.root.quaternion.setFromRotationMatrix(_m);}
     pl.lean+=(clamp(-pl.vf*0.45,-0.55,0.55)-pl.lean)*(1-Math.exp(-dt*6));
     _q.setFromAxisAngle(pl.fwd,pl.lean);player.root.quaternion.premultiply(_q);
     if(pl.landT>0){pl.landT-=dt;const tq=_q2.copy(player.root.quaternion);player.root.quaternion.copy(pl.qAir).slerp(tq,1-Math.max(0,pl.landT)/0.3);}
