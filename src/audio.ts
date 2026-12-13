@@ -74,6 +74,7 @@ export const SFX=(()=>{
   /* recorded tracks per spot (ElevenLabs); spots without one keep the generated groove */
   const TRACKS:Record<string,string>={sunset:sunsetTrack};
   const bufs:Record<string,Promise<AudioBuffer>>={};
+  const VOLS=[0,0.35,0.7,1];let mVol=(()=>{const v=+(localStorage.getItem('surfit.musicvol.v1')??2);return v>=0&&v<=3?v:2;})(),mOut:GainNode|null=null;
   let tSrc:AudioBufferSourceNode|null=null,tGain:GainNode|null=null,genOn=false,tId='';
   function loadTrack(id:string){
     if(!bufs[id]){const u=TRACKS[id];
@@ -85,7 +86,7 @@ export const SFX=(()=>{
   function music(id:string){want=id;if(!ctx)return;
     if(tSrc&&tId===id)return;  /* same spot picked again: keep the song going */
     if(!mBus){mBus=ctx.createGain();mBus.gain.value=0.0001;mF=ctx.createBiquadFilter();mF.type='lowpass';mF.frequency.value=12000;
-      mBus.connect(mF);mF.connect(master);nextT=ctx.currentTime+0.1;timer=setInterval(tick,40);}
+      mOut=ctx.createGain();mOut.gain.value=VOLS[mVol];mBus.connect(mF);mF.connect(mOut);mOut.connect(master);nextT=ctx.currentTime+0.1;timer=setInterval(tick,40);}
     const t=ctx.currentTime;mBus.gain.cancelScheduledValues(t);mBus.gain.setTargetAtTime(0.0001,t,0.15);
     if(tSrc&&tGain){const s=tSrc,g=tGain;g.gain.cancelScheduledValues(t);g.gain.setTargetAtTime(0.0001,t,0.2);setTimeout(()=>{try{s.stop();}catch(e){}s.disconnect();g.disconnect();},1200);tSrc=null;tGain=null;}
     if(TRACKS[id]){genOn=false;
@@ -104,6 +105,8 @@ export const SFX=(()=>{
       roarG.gain.setTargetAtTime(barrel?0.85:0.22+0.3*h*size,t,0.3);
       if(mF)mF.frequency.setTargetAtTime(barrel?600:12000,t,0.3);},  /* music sounds muffled inside the tube */
     music,
+    /* music volume 0 (off) to 3, saved; sound effects are unaffected */
+    musicVol(v?:number){if(v!==undefined){mVol=v;try{localStorage.setItem('surfit.musicvol.v1',String(v));}catch(e){}if(mOut&&ctx)mOut.gain.setTargetAtTime(VOLS[v],ctx.currentTime,0.05);}return mVol;},
     whoosh(){noise(0.32,700,2800,1.4,0.32);},
     air(){noise(0.6,400,3200,0.9,0.3);},
     land(){tone(150,0.25,0.45,'sine',0,55);noise(0.45,2200,400,0.7,0.35);},

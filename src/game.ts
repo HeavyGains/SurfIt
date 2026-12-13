@@ -597,6 +597,12 @@ el.tuck.addEventListener('pointerup',tuckUp);el.tuck.addEventListener('lostpoint
 el.tuck.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('pointerdown',()=>SFX.init(),true);
 addEventListener('keydown',()=>SFX.init(),true);
+/* music volume pills, on the menu and the pause card, kept in step */
+const volEls=[...document.querySelectorAll('.vols')] as HTMLElement[];
+function drawVols(){const v=SFX.musicVol();volEls.forEach(el=>el.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===v))));}
+volEls.forEach(el=>{['Off','Low','Med','High'].forEach((n,i)=>{const b=document.createElement('button');b.type='button';b.className='vol';b.textContent=n;
+  b.addEventListener('click',()=>{SFX.init();SFX.musicVol(i);drawVols();});el.appendChild(b);});});
+drawVols();
 /* iOS only unlocks audio on touchend/click, not pointerdown */
 addEventListener('touchend',()=>SFX.init(),true);addEventListener('click',()=>SFX.init(),true);
 /* pause: the button, Esc or P, or the app going to the background freezes the ride; Resume or Menu from the card */
