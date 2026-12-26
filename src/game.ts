@@ -534,6 +534,8 @@ function resetRun(next?:boolean){const sz=SIZES[Math.floor(Math.random()*3)];G.s
   Object.assign(B,{state:'idle',t:0,amt:0,next:rnd(6,10)});el.tuck.classList.remove('call');pl.wipe=0;stopBalance();BAL.kind='';
   Object.assign(G,{score:0,combo:0,comboT:0,bestMult:1,airs:0,bestChain:0,barrelTot:0,barrels:0,pearls:0,near:0,hits:0,wipes:0,endPending:false,runT:0,ended:false,phase:G.demo?'ride':'paddle',padT:-PAD_LEAD,shoreT:0,shoreCall:false});trail.length=0;
   G.goals=pickGoals(G.size);renderGoals();
+  /* each wave the player rides is counted on heavygames.win/admin by play.js (see index.html) */
+  if(!G.demo)(window as any).hgPlays=((window as any).hgPlays||0)+1;
   Object.assign(CO,{state:'idle',t:0,thr:0,foam:0,at:rnd(0.35,0.55)*RUN_LEN,done:false});pl.kick=false;pl.kickK=0;}
 
 /* ---------- goals HUD + end of run ---------- */
